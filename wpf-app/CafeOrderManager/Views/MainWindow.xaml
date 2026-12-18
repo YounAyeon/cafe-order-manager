@@ -22,15 +22,56 @@
         </Style>
     </Window.Resources>
 
-    <!-- SCR-001: 왼쪽 ③ 주문 목록 / 오른쪽 ④ 주문 상세 -->
+    <!-- SCR-001: 위 ① 상단 바 / 왼쪽 ③ 주문 목록 / 오른쪽 ④ 주문 상세 -->
     <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
+        <!-- ① 상단 바: 연결 상태 (RT-001). 연결됨 초록 / 연결 중 노랑 / 끊김 빨강 -->
+        <DockPanel Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,10">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Ellipse Width="10" Height="10" Margin="0,0,6,0">
+                    <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                            <Setter Property="Fill" Value="IndianRed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ConnectionState}" Value="{x:Static models:ConnectionState.Connecting}">
+                                    <Setter Property="Fill" Value="Gold" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ConnectionState}" Value="{x:Static models:ConnectionState.Connected}">
+                                    <Setter Property="Fill" Value="MediumSeaGreen" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Ellipse.Style>
+                </Ellipse>
+                <TextBlock VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="끊김" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ConnectionState}" Value="{x:Static models:ConnectionState.Connecting}">
+                                    <Setter Property="Text" Value="연결 중" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ConnectionState}" Value="{x:Static models:ConnectionState.Connected}">
+                                    <Setter Property="Text" Value="연결됨" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+            <TextBlock Text="Cafe Order Manager" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </DockPanel>
+
         <!-- ② 상태 필터 + ③ 주문 목록 -->
-        <Grid Grid.Column="0" Margin="0,0,12,0">
+        <Grid Grid.Row="1" Grid.Column="0" Margin="0,0,12,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -87,7 +128,7 @@
         </Grid>
 
         <!-- ④ 주문 상세: 이 영역의 DataContext는 SelectedOrder. 선택이 없으면(null) 내용을 숨긴다 -->
-        <Border Grid.Column="1" BorderBrush="LightGray" BorderThickness="1" Padding="16">
+        <Border Grid.Row="1" Grid.Column="1" BorderBrush="LightGray" BorderThickness="1" Padding="16">
           <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />
