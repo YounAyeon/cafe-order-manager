@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Windows;
 using System.Windows.Data;
@@ -119,8 +120,24 @@ namespace CafeOrderManager.ViewModels
 
         private void OnOrderReceived(object sender, Order order)
         {
+            RunOnUiThread(() => AddOrderIfNew(order));
+        }
+
+        /// <summary>
+        /// RT-003: 같은 주문번호가 이미 있으면 넣지 않는다.
+        /// WebSocket 수신과 RT-002 동기화가 모두 여기를 지나므로 두 경로의 중복이 함께 막힌다.
+        /// UI 스레드(Dispatcher 안)에서만 불리므로 "확인 → 추가" 사이에 다른 스레드가 끼어들 수 없다.
+        /// </summary>
+        private void AddOrderIfNew(Order order)
+        {
+            if (Orders.Any(existing => existing.OrderNo == order.OrderNo))
+            {
+                Debug.WriteLine($"[order] 중복 주문 #{order.OrderNo} 무시");
+                return;
+            }
+
             // 최신순 목록이므로 맨 위에 넣는다. 필터는 OrdersView가 자동으로 적용한다.
-            RunOnUiThread(() => Orders.Insert(0, order));
+            Orders.Insert(0, order);
         }
 
         private void OnConnectionStateChanged(object sender, ConnectionState state)

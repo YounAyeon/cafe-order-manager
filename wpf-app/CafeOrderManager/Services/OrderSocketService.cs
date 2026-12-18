@@ -15,7 +15,7 @@ namespace CafeOrderManager.Services
     /// <summary>
     /// ClientWebSocket으로 서버에 연결해 order.created를 받는다 (RT-001).
     /// 끊기면 1, 2, 4, 8, 16, 30초 간격으로 다시 연결하고, 연결될 때마다 놓친 주문을 REST로 가져온다 (RT-002).
-    /// 중복 방지(RT-003), 잘못된 JSON의 자세한 처리(RT-004)는 아직 없다.
+    /// 중복은 받는 쪽(MainViewModel.AddOrderIfNew)이 걸러낸다(RT-003). 잘못된 JSON의 자세한 처리(RT-004)는 아직 없다.
     /// </summary>
     public sealed class OrderSocketService : IOrderSocketService
     {

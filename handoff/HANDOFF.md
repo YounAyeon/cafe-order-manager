@@ -3,15 +3,17 @@
 `/end`가 덮어쓰고, 다음 `/start`가 읽는다. 새 대화에서도 여기서 이어간다.
 
 - 날짜: 2026-12-18
-- 마지막 작업: RT-002 재연결 + 누락 주문 동기화, 브랜치 `feature/RT-002`
-- 상태: 완료. verifier 1회차 합격(완료 기준 3/3, RT-001·ORD 회귀 없음), 사람이 F5로 재연결·동기화·상태 표시 확인, end-check.sh 성공. 12-21 분량 중 RT-002까지 끝냄.
-- 다음 작업: RT-003 중복 주문 방지. 시작 전에 RT-002를 develop으로 PR·머지한다.
+- 마지막 작업: RT-003 중복 주문 방지, 브랜치 `feature/RT-003`
+- 상태: 완료. verifier 1회차 합격, 사람이 chaos 모드로 확인(목록에 중복 없음, VS 출력 창의 `중복 주문 #N 무시`가 서버의 `중복 전송`과 짝이 맞음), end-check.sh 성공.
+- 다음 작업: RT-004 잘못된 메시지 처리. 시작 전에 RT-003을 develop으로 PR·머지한다(base가 develop인지 확인).
 - 막힌 점: 없음
 - 메모:
-  - 결정(사람 승인): 처음 목록은 첫 연결의 `GET /orders`(전체). 가짜 데이터는 XAML 디자이너 전용(`socket == null`). 상태는 대기 중 "끊김", 시도·동기화 중 "재연결 중", 성공 "연결됨". 첫 연결도 "재연결 중"으로 보인다. [재연결] 버튼은 넣지 않았다(화면설계 그림에만 있고 기능 ID 없음).
-  - 목업 서버에 테스트용 `POST /ws/disconnect?seconds=10` 추가(server.md). 연결을 모두 끊고 그 시간 동안 새 WebSocket을 거부한다. REST·자동 생성은 계속 동작.
-  - 구조: `OrderSocketService(IOrderApiClient)`. `RunAsync` 재시도 루프 → `ConnectAndReceiveAsync`(연결 → `SyncMissedOrdersAsync` → 수신). 모든 주문은 `Publish`를 거쳐 `_lastCreatedAt` 갱신 후 `OrderReceived`. `ToOrder`는 `OrderDto.ToOrder()`로 옮겼다.
-  - RT-003: 중복은 두 군데서 생긴다. (1) chaos 모드의 같은 메시지 두 번, (2) 동기화와 소켓 수신이 겹칠 때. 서버를 재시작하면 id가 1025부터 다시 시작하므로 "같은 번호 = 같은 주문"이 깨지는 것은 목업 서버의 한계(메모리 저장)다. 중복 확인은 `MainViewModel.OnOrderReceived`의 Dispatcher 안에서 `Orders`에 같은 OrderNo가 있는지로 하면 UI 스레드 하나에서만 검사하게 된다.
-  - RT-004: `ConnectAndReceiveAsync`와 `HandleMessage`가 잡지 않는 예외(예: `"items":[null]` → `NullReferenceException`)가 나면 `RunAsync` 전체가 끝나고 재연결도 멈춘다(`_ =`로 실행해 아무 표시 없음). RT-004에서 메시지 단위로 잡아 로그 후 계속하도록 정리한다.
-  - 사람 확인 때 쓴 서버가 4000 포트에 켜져 있을 수 있다. 다음 작업 전에 닫는다.
+  - 구현: `MainViewModel.OnOrderReceived` → Dispatcher 안에서 `AddOrderIfNew`가 `Orders.Any(OrderNo 같음)`이면 무시. WebSocket 수신과 RT-002 동기화가 모두 이 한 곳을 지난다. `_lastCreatedAt`은 그보다 먼저 `OrderSocketService.Publish`에서 갱신되므로 중복을 무시해도 since에 영향 없음.
+  - 알려진 한계: 목업 서버를 재시작하면 id가 1025부터 다시 매겨져 새 주문이 옛 주문과 번호가 겹치고 무시된다(서버 메모리 저장의 한계, 범위 밖).
+  - RT-004 범위:
+    - 명세: JSON 파싱 실패나 필수 필드 누락 시 무시하고 로그만 남긴다. 완료 기준은 `docs/spec/03-feature-spec.md` RT-004 섹션.
+    - 지금 상태: `HandleMessage`는 `JsonException`/`FormatException`/`ArgumentException`/`OverflowException`만 잡아 건너뛴다(chaos 모드의 잘린 JSON은 이미 처리됨, 사람이 출력 창에서 확인). 필수 필드 누락(`id`·`status` 없음 → `ToOrder`에서 `ArgumentNullException`은 ArgumentException이라 잡힘, `items`에 null 원소 → `NullReferenceException`은 안 잡힘)을 명시적으로 검사하는 코드는 없다.
+    - 위험: 안 잡히는 예외가 나면 `ConnectAndReceiveAsync`를 지나 `RunAsync`까지 올라가 재연결 루프 전체가 멈춘다(`_ =`로 실행해 표시 없음). 메시지 단위로 막아야 한다.
+    - 시험: 깨진 JSON은 chaos 모드로 나온다. 필수 필드 누락은 서버가 만들지 않으므로 시험 방법이 필요하다(`POST /orders`는 검증을 해서 잘못된 주문을 만들지 않는다).
+  - develop과 main: PR #6이 main으로 머지된 것을 develop fast-forward로 정리했다(troubleshooting). 로컬 `main`은 원격과 이력이 다르다(`2f0e22c [HARNESS]`). 쓰지 않으면 그대로 둬도 된다.
   - `/end` 전에는 실행 중인 WPF 앱과 서버를 닫는다(MSB3027, 포트).
