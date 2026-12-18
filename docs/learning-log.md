@@ -161,3 +161,9 @@
 - 왜 필요한가: Electron 앱은 두 종류의 프로세스로 나뉜다. 메인 프로세스(`main.js`)는 Node에서 돌며 창을 만들고, 렌더러(`index.html`)는 창 안의 웹 페이지다. WPF로 치면 `App.OnStartup`이 창을 띄우는 쪽, XAML 화면이 렌더러에 가깝다. `contextIsolation: true`, `nodeIntegration: false`는 렌더러가 `require`·`fs` 같은 Node 기능을 못 쓰게 막아, 화면에 들어온 데이터(서버가 보낸 주문 등)가 PC 권한을 얻지 못하게 한다. 둘 다 기본값이지만 완료 기준이라 코드에 적었다. CSP 메타 태그는 페이지가 불러올 수 있는 곳을 자기 파일과 목업 서버로 제한한다.
 - 다른 방법: Electron Forge 템플릿(패키징·배포까지 만들어 주지만 범위 밖이고 파일이 많다). 렌더러에 Node 기능이 필요하면 preload + `contextBridge`로 필요한 함수만 연다(이번엔 `fetch`/`WebSocket`만 쓰므로 불필요). CSP는 메인 프로세스에서 응답 헤더로 붙일 수도 있다.
 - 오류가 나면 볼 곳: 창이 안 뜨면 `npm start`를 실행한 터미널(메인 프로세스 로그). 화면이 비면 개발자 도구(Ctrl+Shift+I) Console. 서버 연결이 막히면 Console의 "Refused to connect ... Content Security Policy"와 `connect-src` 주소·포트. `npm`을 인식하지 못하면 troubleshooting의 Node PATH 항목.
+
+### [MIG-002] CORS를 피해 메인 프로세스에서 조회하고 IPC로 넘기기 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 브라우저(렌더러)는 페이지 출처와 다른 서버로 요청할 때 서버가 `Access-Control-Allow-Origin` 헤더로 허락해야 응답을 보여 준다(CORS). 렌더러는 `file://`, 서버는 `http://localhost:4000`이라 출처가 다르고, 목업 서버에는 그 헤더가 없다. 메인 프로세스는 Node라서 이 제한이 없으므로 여기서 `fetch`하고, `ipcMain.handle('orders:get')` ↔ `ipcRenderer.invoke('orders:get')`로 결과를 넘긴다. preload의 `contextBridge.exposeInMainWorld`는 렌더러에 `window.orderApi.getOrders` 하나만 공개한다. WPF로 치면 ViewModel(렌더러)이 Service 인터페이스(`orderApi`)만 알고 실제 통신은 Service(메인)가 하는 구조와 비슷하다.
+- 다른 방법: 서버에 CORS 헤더 추가(명세상 서버 변경 금지). 메인에서 `session.webRequest`로 응답 헤더를 덧붙이기(보안 규칙 우회라 설명이 어색). `nodeIntegration: true`로 렌더러에서 Node 쓰기(서버 데이터가 PC 권한을 얻을 수 있어 위험).
+- 오류가 나면 볼 곳: `npm start` 터미널의 `[orders] 주문 목록을 가져오지 못함:`(`ECONNREFUSED`면 서버 꺼짐, `HTTP 4xx/5xx`면 서버 응답). 개발자 도구 Console의 `window.orderApi is undefined`(preload 경로·오류). 상태가 영문으로 보이면 `STATUS_TEXT`에 없는 값. 서버 문자열은 `innerHTML`이 아니라 `textContent`로 넣어야 HTML로 해석되지 않는다.

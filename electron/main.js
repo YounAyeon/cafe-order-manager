@@ -1,8 +1,22 @@
 // Electron 메인 프로세스 (MIG-001).
 // Node 쪽에서 실행되며 창(BrowserWindow)을 만들고 index.html(렌더러)을 연다.
-// 주문 목록(MIG-002)과 실시간 수신(MIG-003)은 렌더러가 fetch/WebSocket으로 직접 처리한다.
+// 주문 목록 조회(MIG-002)는 메인 프로세스가 하고 IPC로 렌더러에 넘긴다.
+// 렌더러(file://)에서 서버(http://localhost:4000)로 fetch하면 출처가 달라 CORS에 막히기 때문이다.
 const path = require('node:path');
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, ipcMain } = require('electron');
+
+const API_BASE_URL = 'http://localhost:4000';
+const REQUEST_TIMEOUT_MS = 5000;
+
+// 렌더러의 window.orderApi.getOrders() → preload의 ipcRenderer.invoke('orders:get') → 여기.
+// 여기서 던진 오류는 렌더러의 invoke가 reject되는 것으로 전달된다(앱은 종료되지 않는다).
+async function getOrders() {
+  const res = await fetch(`${API_BASE_URL}/orders`, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`GET /orders 실패: HTTP ${res.status}`);
+  return res.json();
+}
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -15,6 +29,8 @@ function createWindow() {
       contextIsolation: true,
       // nodeIntegration: 렌더러에서 require, fs 같은 Node 기능을 쓰지 못하게 한다.
       nodeIntegration: false,
+      // preload: 렌더러보다 먼저 실행되어 contextBridge로 필요한 함수(getOrders)만 공개한다.
+      preload: path.join(__dirname, 'preload.js'),
     },
   });
 
@@ -22,6 +38,15 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  ipcMain.handle('orders:get', async () => {
+    try {
+      return await getOrders();
+    } catch (err) {
+      console.error('[orders] 주문 목록을 가져오지 못함:', err.message);
+      throw err;
+    }
+  });
+
   createWindow();
 
   // macOS: 창을 모두 닫아도 앱은 남아 있다가 Dock 아이콘을 누르면 창을 다시 만든다.

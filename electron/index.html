@@ -7,8 +7,15 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src http://localhost:4000 ws://localhost:4000">
   <title>Cafe Order Manager</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <h1>Cafe Order Manager</h1>
+  <h1>주문 목록</h1>
+  <!-- SCR-001 ③: 최신순, 주문번호·대표 메뉴·상태. 항목은 renderer.js가 채운다. -->
+  <ul id="order-list" class="order-list"></ul>
+  <!-- 주문 0건 안내 또는 서버 연결 오류 문구 -->
+  <p id="message" class="message" hidden></p>
+  <!-- CSP script-src 'self' 때문에 인라인 스크립트 대신 별도 파일을 쓴다 -->
+  <script src="renderer.js"></script>
 </body>
 </html>

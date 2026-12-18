@@ -19,8 +19,9 @@ flowchart LR
   REST -->|누락 주문 동기화| S1
   S2 -->|ESC/POS 바이트| F["output/receipt-*.bin"]
   subgraph EL["electron/ (MIG)"]
-    EM["메인 프로세스<br/>main.js"] -->|창 생성, loadFile| ER["렌더러<br/>index.html"]
+    EM["메인 프로세스<br/>main.js"] -->|IPC orders:get<br/>preload.js| ER["렌더러<br/>index.html + renderer.js"]
   end
+  REST -->|GET /orders| EM
 ```
 
 ## 레이어 역할
@@ -79,8 +80,15 @@ stateDiagram-v2
 
 ## Electron 이관 (MIG-001)
 - `electron/main.js`(메인 프로세스, Node): `BrowserWindow` 하나를 만들고 `index.html`을 연다. `contextIsolation: true`, `nodeIntegration: false`(렌더러에서 Node 기능 사용 불가).
-- `electron/index.html`(렌더러, 브라우저): preload 없음. MIG-002·003에서 브라우저 API(`fetch`, `WebSocket`)로 목업 서버에 직접 붙는다.
+- `electron/index.html`(렌더러, 브라우저): 화면만 담당. Node 기능 없음.
 - CSP 메타 태그: 자기 파일(`'self'`)과 `http://localhost:4000`, `ws://localhost:4000`만 허용.
 - 서버 코드는 바꾸지 않고 WPF와 같은 목업 서버를 함께 쓴다.
+
+## Electron 주문 목록 (MIG-002)
+- 흐름: `renderer.js` `window.orderApi.getOrders()` → `preload.js` `ipcRenderer.invoke('orders:get')` → `main.js` `ipcMain.handle` → Node `fetch(GET /orders, 5초 타임아웃)` → 주문 배열을 돌려줌.
+- 조회를 메인 프로세스에서 하는 이유: 렌더러는 `file://` 출처라 `http://localhost:4000`으로 직접 `fetch`하면 CORS에 막힌다(서버에 CORS 헤더 없음, 서버는 바꾸지 않음). Node `fetch`에는 CORS가 없다.
+- preload는 `contextBridge`로 `getOrders` 하나만 공개한다(`ipcRenderer` 전체를 넘기지 않음).
+- 렌더러: `createdAt` 내림차순 정렬, 대표 메뉴 "X 외 N", 상태 한글(WPF와 같은 규칙). 서버 문자열은 `textContent`로만 넣는다. 0건이면 "들어온 주문이 없습니다", 조회 실패면 빨간 오류 문구(앱은 계속 실행).
+- 화면은 앱 시작 때 한 번만 조회한다. 새 주문 반영은 MIG-003(WebSocket, 렌더러에서 직접 연결: WebSocket에는 CORS가 적용되지 않음).
 
 > 구현하면서 실제 구조가 바뀌면 이 문서를 같이 고친다.
