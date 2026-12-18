@@ -69,4 +69,9 @@ stateDiagram-v2
 - `ReceiptService.Build`: 초기화 `1B 40` → 가운데·굵게 가게명 → 주문번호·시각 → 왼쪽 정렬 메뉴 줄 → 굵게 합계 → 여백 `0A`×3 → 자르기 `1D 56 00`. 명령 바이트는 `EscPos`에 모아 둔다.
 - 텍스트 인코딩은 생성자로 받는다(`App.OnStartup`에서 지정). 저장 위치는 실행 파일 옆 `output/receipt-<주문번호>.bin`.
 
+## 한글 인코딩 (PRT-002)
+- `App.OnStartup`이 `Encoding.GetEncoding(949)`(CP949)를 `ReceiptService`에 넘긴다. 한글 2바이트, 영문·숫자 1바이트(ASCII와 같음).
+- 메뉴·합계 줄의 오른쪽 정렬(`TwoColumns`)은 `_encoding.GetByteCount`로 폭을 계산한다. CP949 바이트 수 = 프린터 칸 수(한 줄 32칸).
+- 한계: 한 줄을 넘는 긴 메뉴 이름은 공백 1칸만 두고 32칸을 넘긴다(줄바꿈 처리 없음). CP949에 없는 글자(이모지 등)는 `?`로 바뀐다.
+
 > 구현하면서 실제 구조가 바뀌면 이 문서를 같이 고친다.

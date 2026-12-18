@@ -149,3 +149,9 @@
 - 왜 필요한가: 완료 기준이 "생성 로직은 Service, ViewModel은 호출만"이다. `CreateReceipt`는 `_receipt.Save()`를 부르고 결과를 `IDialogService.Inform`으로 알리기만 한다. 버튼을 켜는 조건(접수·완료, 취소 제외)은 화면 상태 판단이라 ViewModel의 `CanCreateReceipt`에 둔다. 파일 저장 실패(권한, 잠금)는 예상 가능한 오류라 `IOException`/`UnauthorizedAccessException`만 잡아 `ShowError`로 보여 준다.
 - 다른 방법: 결과를 대화상자 대신 상태 표시줄 문구로 보여 주기(화면설계에 없는 요소가 늘어난다). 저장을 async로(수백 바이트라 필요 없다).
 - 오류가 나면 볼 곳: 버튼이 늘 비활성이면 `App.xaml.cs`에서 `ReceiptService`를 넘겼는지(null이면 비활성). 파일 위치는 대화상자의 경로(VS 실행 시 `bin\Debug\output\`).
+
+### [PRT-002] 문자열과 바이트 사이의 인코딩: CP949 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: C# `string`은 글자이고, 프린터에 보내는 것은 바이트다. 글자를 바이트로 바꾸는 규칙이 인코딩이고, 받는 쪽과 같은 규칙을 써야 한다. 국내 영수증 프린터는 CP949로 읽으므로 `Encoding.GetEncoding(949)`를 쓴다. `주문`은 UTF-8로 6바이트(`EC A3 BC EB AC B8`), CP949로 4바이트(`C1 D6 B9 AE`)다. UTF-8 바이트를 CP949로 읽으면 `二쇰Ц`처럼 깨진다. 영문·숫자는 두 인코딩 모두 ASCII와 같아서 멀쩡하다. 인코딩을 생성자로 주입해 둔 덕분에 `App.xaml.cs` 한 줄만 바꿨다.
+- 다른 방법: 프린터에 코드 페이지를 바꾸는 명령을 보내기(기종마다 명령이 다르다). UTF-8을 지원하는 프린터 쓰기(국내 매장 기종은 드물다). 정렬 폭은 한글 범위를 직접 판별하는 함수로 셀 수도 있지만, `_encoding.GetByteCount`가 CP949에서 한글 2·영문 1을 돌려주므로 그대로 인쇄 칸 수로 쓴다.
+- 오류가 나면 볼 곳: `[Text.Encoding]::GetEncoding(949).GetString([IO.File]::ReadAllBytes(경로))`로 읽어 본다. 한글이 깨지면 `App.xaml.cs`에서 넘긴 인코딩을 본다. `?`가 보이면 CP949에 없는 글자(이모지 등)다. 정렬이 어긋나면 `TwoColumns`의 바이트 계산을 본다. .NET 6 이상으로 옮기면 `GetEncoding(949)`가 `NotSupportedException`을 내므로 `CodePagesEncodingProvider`를 먼저 등록해야 한다.

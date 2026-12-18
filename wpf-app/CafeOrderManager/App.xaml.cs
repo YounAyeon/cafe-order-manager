@@ -32,9 +32,11 @@ namespace CafeOrderManager
             base.OnStartup(e);
 
             var socket = new OrderSocketService(new OrderApiClient(new Uri(ApiBaseUrl)));
-            // 영수증: 실행 파일 옆 output/ 폴더에 저장. 인코딩은 PRT-001에서 UTF-8, PRT-002에서 CP949로 바꾼다.
+            // 영수증: 실행 파일 옆 output/ 폴더에 저장.
+            // 인코딩은 CP949(코드 페이지 949). 국내 영수증 프린터는 UTF-8이 아니라 CP949로 한글을 해석한다(PRT-002).
+            // CP949에 없는 글자(이모지 등)는 '?'로 바뀐다.
             var receipt = new ReceiptService(
-                Encoding.UTF8,
+                Encoding.GetEncoding(949),
                 StoreName,
                 Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "output"));
 
