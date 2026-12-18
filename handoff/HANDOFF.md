@@ -8,6 +8,7 @@
 - 다음 작업: MIG 재구성 명세안 승인 받기(아래) → 승인되면 새 MIG-003(TypeScript 전환). 시작 전에 MIG-002를 develop으로 PR·머지한다(base가 develop인지 확인).
 - 막힌 점: 없음
 - 진행 원칙: 응답은 한국어로 한다(사용자 지시, 프로젝트 끝까지). 문체는 담백하게, 결론부터.
+- 작업 환경: 회사는 Windows, 집은 macOS. macOS에서는 WPF를 빌드·실행할 수 없다(`build.sh`가 SKIP). MIG(Electron·Expo·TS)와 서버는 macOS에서 그대로 된다. WPF와 함께 확인하는 기준(MIG-005 "WPF와 신규 앱 두 화면", MIG-007 "WPF와 바이트 일치")은 Windows에서 확인한다. macOS 셸은 zsh라 PATH 문제 해결법(`$env:Path`)은 해당 없음.
 
 ## 대기 중인 결정: MIG 재구성 (2026-12-18, 명세 diff 승인 전, 파일은 아직 안 고침)
 배경: 지원 공고가 TypeScript, "Electron 기반 React Native", WPF 기능 이관(Socket·프린터), 기존 앱 분석을 요구한다. 사용자는 청소 플랫폼에서 RN(Expo)·TS 실무 경험이 있다(이력서의 주된 근거). 이 프로젝트는 "공고 스택으로 직접 이관해 본 증거".
