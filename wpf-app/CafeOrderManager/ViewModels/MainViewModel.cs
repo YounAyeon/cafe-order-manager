@@ -3,25 +3,27 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
+using System.Windows;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Threading;
 using CafeOrderManager.Models;
 using CafeOrderManager.Services;
 
 namespace CafeOrderManager.ViewModels
 {
-    /// <summary>SCR-001 메인 주문 화면의 상태. (ORD-001: 주문 목록)</summary>
+    /// <summary>SCR-001 메인 주문 화면의 상태. (ORD-001: 주문 목록, RT-001: 실시간 수신)</summary>
     public class MainViewModel : ViewModelBase
     {
         /// <summary>
         /// 화면의 주문 목록. ObservableCollection은 항목이 추가·삭제될 때 화면에 알려 준다.
-        /// (List&lt;T&gt;는 알리지 않아서 나중에 RT-001로 주문이 들어와도 화면이 그대로다.)
+        /// (List&lt;T&gt;는 알리지 않아서 RT-001로 주문이 들어와도 화면이 그대로다.)
         /// </summary>
         public ObservableCollection<Order> Orders { get; } = new ObservableCollection<Order>();
 
         /// <summary>
         /// 화면에 실제로 보이는 목록. 원본 Orders는 그대로 두고 "보이는 방식"(필터)만 바꾼다.
-        /// 나중에 RT-001로 Orders에 주문이 추가돼도 필터가 자동으로 적용된다.
+        /// RT-001로 Orders에 주문이 추가돼도 필터가 자동으로 적용된다.
         /// </summary>
         public ICollectionView OrdersView { get; }
 
@@ -59,15 +61,32 @@ namespace CafeOrderManager.ViewModels
         /// <summary>⑤ [취소]: 선택한 주문이 대기·접수일 때만 실행 가능. 확인을 받은 뒤 취소한다.</summary>
         public ICommand CancelCommand { get; }
 
+        private ConnectionState _connectionState = ConnectionState.Disconnected;
+        /// <summary>① 상단 바의 서버 연결 상태 (RT-001).</summary>
+        public ConnectionState ConnectionState
+        {
+            get => _connectionState;
+            private set => SetProperty(ref _connectionState, value);
+        }
+
         private readonly IDialogService _dialog;
 
-        /// <summary>XAML 디자이너 미리보기 전용. 실제 실행에서는 아래 생성자를 쓴다.</summary>
-        public MainViewModel() : this(new DesignTimeDialogService()) { }
+        /// <summary>XAML 디자이너 미리보기 전용. 소켓 없이 만든다. 실제 실행에서는 아래 생성자를 쓴다.</summary>
+        public MainViewModel() : this(new DesignTimeDialogService(), null) { }
 
-        /// <summary>대화상자를 바깥에서 넘겨받는다(생성자 주입). ViewModel은 무엇이 뜨는지 모른다.</summary>
-        public MainViewModel(IDialogService dialog)
+        /// <summary>
+        /// 대화상자와 소켓 서비스를 바깥에서 넘겨받는다(생성자 주입). 조립은 App.OnStartup에서 한다.
+        /// socket이 null이면(디자이너) 실시간 수신 없이 동작한다.
+        /// </summary>
+        public MainViewModel(IDialogService dialog, IOrderSocketService socket)
         {
             _dialog = dialog ?? throw new ArgumentNullException(nameof(dialog));
+
+            if (socket != null)
+            {
+                socket.OrderReceived += OnOrderReceived;
+                socket.ConnectionStateChanged += OnConnectionStateChanged;
+            }
 
             // 최신순: 주문 시각이 늦은 것이 위로 온다.
             foreach (var order in CreateSampleOrders().OrderByDescending(o => o.CreatedAt))
@@ -89,6 +108,29 @@ namespace CafeOrderManager.ViewModels
             CancelCommand = new RelayCommand(
                 _ => CancelSelected(),
                 _ => CanChangeSelected(OrderStatus.Canceled));
+        }
+
+        // 아래 두 핸들러는 소켓 수신 스레드(백그라운드)에서 불린다.
+        // 화면에 바인딩된 Orders와 ConnectionState는 UI 스레드에서만 바꿀 수 있으므로 Dispatcher를 거친다(규칙 3).
+        // 그냥 바꾸면 "다른 스레드가 이 개체를 소유하고 있어..." NotSupportedException이 난다.
+
+        private void OnOrderReceived(object sender, Order order)
+        {
+            // 최신순 목록이므로 맨 위에 넣는다. 필터는 OrdersView가 자동으로 적용한다.
+            RunOnUiThread(() => Orders.Insert(0, order));
+        }
+
+        private void OnConnectionStateChanged(object sender, ConnectionState state)
+        {
+            RunOnUiThread(() => ConnectionState = state);
+        }
+
+        private static void RunOnUiThread(Action action)
+        {
+            Dispatcher dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher == null) return; // 앱이 이미 종료된 경우
+
+            dispatcher.Invoke(action);
         }
 
         private void CancelSelected()
@@ -141,7 +183,7 @@ namespace CafeOrderManager.ViewModels
         /// <summary>
         /// 화면설계서 SCR-001 그림의 가짜 주문 3건.
         /// 정렬이 실제로 동작하는지 보려고 일부러 섞인 순서로 만든다.
-        /// RT-001에서 서버 수신으로 바뀌면 이 메서드는 지운다.
+        /// 서버의 시작 데이터(#1022~#1024)와 같은 주문이다. 서버에서 처음 목록을 받아 오는 방식은 RT-002 동기화 때 정한다.
         /// </summary>
         private static IEnumerable<Order> CreateSampleOrders()
         {

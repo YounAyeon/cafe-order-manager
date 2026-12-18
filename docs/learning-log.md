@@ -89,3 +89,21 @@
 - 왜 필요한가: `GET /orders?since=<마지막 주문 시각>`은 연결이 끊긴 동안 놓친 주문만 돌려준다(RT-002). chaos 모드는 같은 주문을 두 번 보내거나(30%) 중간에서 잘린 JSON을 보내서(20%) RT-003·RT-004의 예외 처리를 실제로 시험할 수 있게 한다. 처음 데이터 시각은 고정값이 아니라 "서버 시작 기준 몇 분 전"이다. 고정값이면 그보다 이른 시간에 켰을 때 새 주문이 더 과거가 되어 최신순과 since가 어긋난다.
 - 다른 방법: since 대신 마지막 주문 id(`?afterId=1024`)로 동기화할 수 있다. 시각 비교보다 단순하지만 명세(RT-002)가 시각 기준이다. chaos를 확률 대신 "N번째마다"로 정하면 결과가 매번 같아 테스트가 쉽다.
 - 오류가 나면 볼 곳: since 결과가 비어 있으면 `+09:00`의 `+`가 URL에서 공백으로 바뀌었는지 본다. 클라이언트는 `%2B`로 인코딩하고(C#은 `Uri.EscapeDataString`), 서버는 공백을 `+`로 되돌린다. 시각을 읽지 못하면 400이 온다.
+
+### [RT-001] async/await와 ClientWebSocket 수신 루프 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: `ReceiveAsync`는 메시지가 올 때까지 기다린다. `await`로 기다리면 그동안 스레드를 붙잡지 않아서 UI가 멈추지 않는다. 메시지는 여러 조각으로 올 수 있으므로 `EndOfMessage`까지 모은 뒤 UTF-8로 바꾼다. 앱을 닫을 때는 `CancellationToken`을 취소해 루프를 멈춘다. `App.OnStartup`은 `RunAsync`를 await하지 않고 시작만 한다(창 띄우기가 연결을 기다리지 않게).
+- 다른 방법: `Task.Run` 안에서 동기 방식으로 받는 방법(스레드 하나를 계속 점유한다). Socket.IO 같은 라이브러리(재연결 등이 내장, 대신 서버와 프로토콜을 맞춰야 한다).
+- 오류가 나면 볼 곳: VS 출력 창(디버그)의 `[socket]` 줄. "연결 실패"면 서버가 켜져 있는지와 `App.xaml.cs`의 `ServerUrl`을 본다. 상단이 계속 "끊김"이면 서버를 먼저 켜고 앱을 다시 실행한다(재연결은 RT-002).
+
+### [RT-001] 백그라운드 스레드와 Dispatcher (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: `ConfigureAwait(false)` 때문에 수신 루프와 이벤트는 스레드풀(백그라운드)에서 실행된다. WPF에서 화면에 바인딩된 컬렉션·속성은 그것을 만든 UI 스레드만 바꿀 수 있어서, ViewModel은 `Application.Current.Dispatcher.Invoke(() => Orders.Insert(0, order))`로 UI 스레드에 일을 맡긴다(규칙 3). 앱이 이미 종료돼 `Application.Current`가 null이면 아무것도 하지 않는다.
+- 다른 방법: 서비스가 `SynchronizationContext`를 저장해 UI 스레드로 `Post`하는 방법(ViewModel은 단순해지지만 서비스가 UI를 알게 된다). `BindingOperations.EnableCollectionSynchronization`으로 다른 스레드 변경을 허용하는 방법.
+- 오류가 나면 볼 곳: `NotSupportedException`("이 형식의 CollectionView는 … 다른 스레드에서 변경을 지원하지 않습니다")이면 Dispatcher를 거치지 않은 경로가 있다. `Orders`를 바꾸는 곳을 모두 찾는다.
+
+### [RT-001] DTO로 JSON 받기와 OnStartup 조립 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 서버 JSON(`id`, `qty`, `price`)과 Model(`OrderNo`, `Quantity`, `UnitPrice`)은 이름과 타입이 다르다. JSON 모양 그대로의 DTO로 받은 뒤 `ToOrder`에서 바꾸면 Model이 서버 형식을 몰라도 된다. `Order.Status`는 private set이라 `new Order(status)` 생성자로 넘긴다. 서비스·ViewModel·창은 `App.OnStartup`에서 한 번에 만들어 연결한다(그래서 `StartupUri`를 지웠다).
+- 다른 방법: `Order`에 `[JsonProperty]`·`[JsonConstructor]`를 붙여 바로 역직렬화(클래스는 줄지만 Model이 Newtonsoft와 서버 형식에 묶인다). DI 컨테이너로 조립.
+- 오류가 나면 볼 곳: 주문이 안 들어오면 출력 창의 "건너뜀" 줄과 원문 JSON을 본다. 시각이 9시간 어긋나면 `DateTimeOffset.LocalDateTime` 변환을 본다. 앱을 실행했는데 창이 안 뜨면 `OnStartup`의 `Show()`를 본다.

@@ -15,7 +15,7 @@
 
 ## 12-20 (일) 실시간 수신
 - [x] SERVER: Node 목업 서버 (REST + WebSocket) (12-18 완료)
-- [ ] RT-001: WebSocket 수신 + Dispatcher
+- [x] RT-001: WebSocket 수신 + Dispatcher (12-18 완료)
 
 ## 12-21 (월) 안정화
 - [ ] RT-002: 재연결 + 누락 주문 동기화
