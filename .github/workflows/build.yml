@@ -1,0 +1,32 @@
+name: build
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+jobs:
+  wpf:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build WPF
+        if: hashFiles('wpf-app/**/*.sln') != ''
+        shell: bash
+        run: bash scripts/build.sh
+
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Check server
+        if: hashFiles('server/package.json') != ''
+        run: |
+          cd server
+          npm install
+          node --check index.js
