@@ -8,5 +8,11 @@ namespace CafeOrderManager.Services
     {
         /// <summary>예/아니오를 묻는다. 예를 고르면 true.</summary>
         bool Confirm(string message, string title);
+
+        /// <summary>알림을 보여 준다(확인 버튼 하나). 예: 영수증 저장 경로(PRT-001).</summary>
+        void Inform(string message, string title);
+
+        /// <summary>오류를 보여 준다(확인 버튼 하나). 예: 영수증 저장 실패(PRT-001).</summary>
+        void ShowError(string message, string title);
     }
 }

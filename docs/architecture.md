@@ -64,4 +64,9 @@ stateDiagram-v2
 - 안전망 두 겹: `HandleMessage`의 `catch (Exception)`(메시지 단위, 수신 루프 유지), `ConnectAndReceiveAsync`의 `catch (Exception) when (!(ex is OperationCanceledException))`(연결 단위, 재연결 루프 유지). 앱 종료 취소는 삼키지 않는다.
 - 동기화 응답(`OrderApiClient`)은 Validate를 통과하지 못한 주문만 건너뛴다. 응답 JSON 자체가 깨지면 동기화 실패로 보고 재연결한다.
 
+## 영수증 생성 (PRT-001)
+- [영수증 생성] → `MainViewModel.ReceiptCommand`(접수·완료에서만 활성) → `IReceiptService.Save(order)` → `IDialogService.Inform(경로)`.
+- `ReceiptService.Build`: 초기화 `1B 40` → 가운데·굵게 가게명 → 주문번호·시각 → 왼쪽 정렬 메뉴 줄 → 굵게 합계 → 여백 `0A`×3 → 자르기 `1D 56 00`. 명령 바이트는 `EscPos`에 모아 둔다.
+- 텍스트 인코딩은 생성자로 받는다(`App.OnStartup`에서 지정). 저장 위치는 실행 파일 옆 `output/receipt-<주문번호>.bin`.
+
 > 구현하면서 실제 구조가 바뀌면 이 문서를 같이 고친다.

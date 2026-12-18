@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Data;
@@ -62,6 +63,9 @@ namespace CafeOrderManager.ViewModels
         /// <summary>⑤ [취소]: 선택한 주문이 대기·접수일 때만 실행 가능. 확인을 받은 뒤 취소한다.</summary>
         public ICommand CancelCommand { get; }
 
+        /// <summary>⑤ [영수증 생성]: 선택한 주문이 접수·완료일 때만 실행 가능 (PRT-001).</summary>
+        public ICommand ReceiptCommand { get; }
+
         private ConnectionState _connectionState = ConnectionState.Disconnected;
         /// <summary>① 상단 바의 서버 연결 상태 (RT-001).</summary>
         public ConnectionState ConnectionState
@@ -71,17 +75,19 @@ namespace CafeOrderManager.ViewModels
         }
 
         private readonly IDialogService _dialog;
+        private readonly IReceiptService _receipt;
 
-        /// <summary>XAML 디자이너 미리보기 전용. 소켓 없이 만든다. 실제 실행에서는 아래 생성자를 쓴다.</summary>
-        public MainViewModel() : this(new DesignTimeDialogService(), null) { }
+        /// <summary>XAML 디자이너 미리보기 전용. 소켓·영수증 없이 만든다. 실제 실행에서는 아래 생성자를 쓴다.</summary>
+        public MainViewModel() : this(new DesignTimeDialogService(), null, null) { }
 
         /// <summary>
-        /// 대화상자와 소켓 서비스를 바깥에서 넘겨받는다(생성자 주입). 조립은 App.OnStartup에서 한다.
-        /// socket이 null이면(디자이너) 실시간 수신 없이 동작한다.
+        /// 대화상자, 소켓, 영수증 서비스를 바깥에서 넘겨받는다(생성자 주입). 조립은 App.OnStartup에서 한다.
+        /// socket이 null이면(디자이너) 실시간 수신 없이, receipt가 null이면 영수증 버튼이 비활성으로 동작한다.
         /// </summary>
-        public MainViewModel(IDialogService dialog, IOrderSocketService socket)
+        public MainViewModel(IDialogService dialog, IOrderSocketService socket, IReceiptService receipt)
         {
             _dialog = dialog ?? throw new ArgumentNullException(nameof(dialog));
+            _receipt = receipt;
 
             if (socket != null)
             {
@@ -112,6 +118,32 @@ namespace CafeOrderManager.ViewModels
             CancelCommand = new RelayCommand(
                 _ => CancelSelected(),
                 _ => CanChangeSelected(OrderStatus.Canceled));
+            ReceiptCommand = new RelayCommand(
+                _ => CreateReceipt(),
+                _ => CanCreateReceipt());
+        }
+
+        /// <summary>명세 "접수 이상": 접수·완료. 취소된 주문은 영수증을 만들지 않는다(사람 결정).</summary>
+        private bool CanCreateReceipt()
+        {
+            return _receipt != null
+                && SelectedOrder != null
+                && (SelectedOrder.Status == OrderStatus.Accepted || SelectedOrder.Status == OrderStatus.Completed);
+        }
+
+        /// <summary>생성 로직은 ReceiptService에 있다. ViewModel은 호출하고 결과만 알린다(PRT-001 완료 기준).</summary>
+        private void CreateReceipt()
+        {
+            try
+            {
+                string path = _receipt.Save(SelectedOrder);
+                _dialog.Inform($"영수증 데이터를 저장했습니다.\n{path}", "영수증 생성");
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                // 폴더 권한 없음, 파일이 다른 프로그램에서 열려 있음 등
+                _dialog.ShowError($"영수증을 저장하지 못했습니다.\n{ex.Message}", "영수증 생성");
+            }
         }
 
         // 아래 두 핸들러는 소켓 수신 스레드(백그라운드)에서 불린다.
@@ -165,6 +197,8 @@ namespace CafeOrderManager.ViewModels
         private sealed class DesignTimeDialogService : IDialogService
         {
             public bool Confirm(string message, string title) => false;
+            public void Inform(string message, string title) { }
+            public void ShowError(string message, string title) { }
         }
 
         /// <summary>규칙 자체는 Order.CanChangeTo에 있고, ViewModel은 "선택이 있는가"만 더한다.</summary>

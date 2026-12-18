@@ -179,10 +179,15 @@
             </StackPanel>
 
             <!-- ⑤ 액션: 상세 영역 밖이라 DataContext는 MainViewModel. 불가능한 버튼은 CanExecute로 비활성 -->
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,0">
-                <Button Content="접수" Command="{Binding AcceptCommand}" Padding="16,4" Margin="0,0,6,0" />
-                <Button Content="완료" Command="{Binding CompleteCommand}" Padding="16,4" Margin="0,0,6,0" />
-                <Button Content="취소" Command="{Binding CancelCommand}" Padding="16,4" />
+            <StackPanel Grid.Row="1" Margin="0,12,0,0">
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="접수" Command="{Binding AcceptCommand}" Padding="16,4" Margin="0,0,6,0" />
+                    <Button Content="완료" Command="{Binding CompleteCommand}" Padding="16,4" Margin="0,0,6,0" />
+                    <Button Content="취소" Command="{Binding CancelCommand}" Padding="16,4" />
+                </StackPanel>
+                <!-- PRT-001: 접수·완료 주문에서만 활성 (ReceiptCommand의 CanExecute) -->
+                <Button Content="영수증 생성" Command="{Binding ReceiptCommand}" Padding="16,4" Margin="0,6,0,0"
+                        HorizontalAlignment="Left" />
             </StackPanel>
           </Grid>
         </Border>
