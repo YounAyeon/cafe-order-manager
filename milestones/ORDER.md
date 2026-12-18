@@ -9,7 +9,7 @@
 - [x] ORD-001: Model, ViewModelBase, RelayCommand, 가짜 주문 목록 바인딩
 
 ## 12-19 (토) 주문 관리
-- [ ] ORD-001: 필터, 상세, 합계
+- [x] ORD-001: 필터, 상세, 합계 (12-18에 앞당겨 완료)
 - [ ] ORD-002: 상태 변경 + CanExecute
 - [ ] ORD-003: 주문 취소 + IDialogService
 

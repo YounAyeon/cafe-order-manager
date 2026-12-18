@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:CafeOrderManager.ViewModels"
+        xmlns:models="clr-namespace:CafeOrderManager.Models"
         xmlns:conv="clr-namespace:CafeOrderManager.Views.Converters"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel, IsDesignTimeCreatable=True}"
@@ -11,18 +12,46 @@
 
     <Window.Resources>
         <conv:OrderStatusToTextConverter x:Key="StatusToText" />
+
+        <!-- ② 필터: RadioButton(하나만 선택됨)을 토글 버튼 모양으로 -->
+        <Style x:Key="FilterButton" TargetType="RadioButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+            <Setter Property="GroupName" Value="StatusFilter" />
+            <Setter Property="Command" Value="{Binding FilterCommand}" />
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
     </Window.Resources>
 
-    <!-- SCR-001: 왼쪽 ③ 주문 목록 / 오른쪽 ④ 주문 상세(ORD-001 2단계에서 채움) -->
+    <!-- SCR-001: 왼쪽 ③ 주문 목록 / 오른쪽 ④ 주문 상세 -->
     <Grid Margin="12">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- ③ 주문 목록 -->
+        <!-- ② 상태 필터 + ③ 주문 목록 -->
         <Grid Grid.Column="0" Margin="0,0,12,0">
-            <ListBox ItemsSource="{Binding Orders}"
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                <!-- CommandParameter 없음 = null = 전체 -->
+                <RadioButton Style="{StaticResource FilterButton}" Content="전체" IsChecked="True" />
+                <RadioButton Style="{StaticResource FilterButton}" Content="대기"
+                             CommandParameter="{x:Static models:OrderStatus.Pending}" />
+                <RadioButton Style="{StaticResource FilterButton}" Content="접수"
+                             CommandParameter="{x:Static models:OrderStatus.Accepted}" />
+                <RadioButton Style="{StaticResource FilterButton}" Content="완료"
+                             CommandParameter="{x:Static models:OrderStatus.Completed}" />
+            </StackPanel>
+
+            <!-- IsSynchronizedWithCurrentItem=False: 시작할 때 첫 주문이 자동 선택되지 않게 한다 -->
+            <ListBox Grid.Row="1"
+                     ItemsSource="{Binding OrdersView}"
+                     SelectedItem="{Binding SelectedOrder}"
+                     IsSynchronizedWithCurrentItem="False"
                      HorizontalContentAlignment="Stretch">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
@@ -41,7 +70,7 @@
             </ListBox>
 
             <!-- 예외: 주문이 0건이면 안내 문구 -->
-            <TextBlock Text="들어온 주문이 없습니다"
+            <TextBlock Grid.Row="1" Text="들어온 주문이 없습니다"
                        HorizontalAlignment="Center" VerticalAlignment="Center"
                        Foreground="Gray">
                 <TextBlock.Style>
@@ -57,7 +86,50 @@
             </TextBlock>
         </Grid>
 
-        <!-- ④ 주문 상세: ORD-001 2단계 -->
-        <Border Grid.Column="1" BorderBrush="LightGray" BorderThickness="1" />
+        <!-- ④ 주문 상세: 이 영역의 DataContext는 SelectedOrder. 선택이 없으면(null) 내용을 숨긴다 -->
+        <Border Grid.Column="1" BorderBrush="LightGray" BorderThickness="1" Padding="16">
+            <StackPanel DataContext="{Binding SelectedOrder}">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+
+                <TextBlock Text="{Binding OrderNo, StringFormat='주문 #{0}'}" FontSize="18" FontWeight="SemiBold" />
+                <StackPanel Orientation="Horizontal" Margin="0,4,0,12">
+                    <TextBlock Text="{Binding CreatedAt, StringFormat='HH:mm'}" Margin="0,0,8,0" />
+                    <TextBlock Text="{Binding Status, Converter={StaticResource StatusToText}}" />
+                </StackPanel>
+
+                <!-- 메뉴 줄: 메뉴명 / 수량 / 금액 -->
+                <ItemsControl ItemsSource="{Binding Items}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="50" />
+                                    <ColumnDefinition Width="80" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding MenuName}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Quantity, StringFormat='x{0}'}" />
+                                <TextBlock Grid.Column="2" Text="{Binding Amount, StringFormat=N0}" TextAlignment="Right" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Separator Margin="0,8" />
+
+                <Grid>
+                    <TextBlock Text="합계" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Total, StringFormat=N0}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                </Grid>
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>

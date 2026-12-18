@@ -41,3 +41,15 @@
 - 왜 필요한가: enum `Pending`을 "대기"로 바꾸는 표시 문구는 화면의 관심사라 View의 Converter에 둔다. Model은 화면 문구를 몰라도 된다. `d:DataContext`(`d:DesignInstance`)를 쓰면 실행하지 않아도 XAML 디자이너에 가짜 데이터가 보인다. 실행할 때는 무시된다.
 - 다른 방법: Model이나 ViewModel에 `StatusText` 속성을 두는 방법, `DataTrigger`로 상태마다 문구를 지정하는 방법이 있다.
 - 오류가 나면 볼 곳: Converter를 못 찾으면 `Window.Resources`의 `x:Key`와 `xmlns:conv` namespace를 본다. 디자이너에서는 보이는데 실행하면 안 보이면 code-behind의 `DataContext = new MainViewModel()`을 확인한다.
+
+### [ORD-001] ICollectionView로 필터하기 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 원본 `Orders`는 그대로 두고 "보이는 방식"만 바꾼다. `Filter` 조건을 바꾼 뒤 `Refresh()`를 부르면 목록이 다시 걸러진다. 나중에 RT-001로 `Orders`에 주문이 추가돼도 필터가 자동으로 적용된다.
+- 다른 방법: 필터 결과를 담는 `ObservableCollection`을 하나 더 두고, 필터가 바뀔 때마다 Clear 후 다시 Add한다. 동작은 직관적이지만 원본과 결과를 항상 같이 갱신해야 해서 실시간 수신 때 누락되기 쉽다.
+- 오류가 나면 볼 곳: 필터를 눌러도 그대로면 `ApplyFilter`의 `Refresh()`와 ListBox가 `OrdersView`를 바인딩하는지 본다. 정렬은 처음 데이터를 넣을 때만 적용했으므로, 새 주문은 `Insert(0, ...)`로 넣거나 `SortDescriptions`를 추가해야 최신순이 유지된다(RT-001).
+
+### [ORD-001] Command + CommandParameter와 SelectedItem 바인딩 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 필터 버튼 4개를 `FilterCommand` 하나에 연결하고, 어떤 버튼인지는 `CommandParameter`(`{x:Static models:OrderStatus.Pending}`, 전체는 null)로 구분한다. `ListBox SelectedItem="{Binding SelectedOrder}"`는 선택을 ViewModel로 보내고, 상세 영역의 `DataContext="{Binding SelectedOrder}"` 덕분에 안쪽 바인딩을 `{Binding OrderNo}`처럼 짧게 쓸 수 있다.
+- 다른 방법: 버튼마다 Command를 따로 만들 수 있다(중복이 생긴다). 필터를 `ComboBox`로 만들 수 있다(화면설계서와 모양이 다르다). 상세 영역을 `UserControl`로 분리할 수 있다.
+- 오류가 나면 볼 곳: `InvalidCastException`이면 `CommandParameter`가 enum이 아니라 문자열로 넘어온 것이니 `x:Static`을 확인한다. 앱이 시작하자마자 첫 주문이 선택되면 `IsSynchronizedWithCurrentItem="False"`를 본다. 금액에 쉼표가 없으면 `StringFormat=N0`을 본다.

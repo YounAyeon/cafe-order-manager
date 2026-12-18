@@ -3,13 +3,13 @@
 `/end`가 덮어쓰고, 다음 `/start`가 읽는다. 새 대화에서도 여기서 이어간다.
 
 - 날짜: 2026-12-18
-- 마지막 작업: ORD-001 1단계 (Model, ViewModelBase, RelayCommand, 가짜 주문 목록 바인딩)
-- 상태: 완료. verifier 합격, F5 실행 확인(#1024 → #1023 → #1022), build.sh 성공. 기능명세 완료 기준 4개 중 2개 체크.
-- 다음 작업: ORD-001 2단계 (필터, 상세, 합계). 남은 완료 기준은 "필터를 바꾸면 해당 상태만 보인다"와 "주문을 선택하면 상세와 합계가 맞게 표시된다".
+- 마지막 작업: ORD-001 2단계 (필터, 상세, 합계). ORD-001 전체 완료.
+- 상태: 완료. verifier 합격(완료 기준 4/4), F5 실행 확인, build.sh 성공.
+- 다음 작업: ORD-002 주문 상태 변경 + CanExecute. 시작 전에 ORD-001을 develop으로 PR·머지하고 `feature/ORD-002` 브랜치를 만든다.
 - 막힌 점: 없음
 - 메모:
-  - 브랜치: `feature/ORD-001`. 2단계까지 끝낸 뒤 develop으로 PR·머지한다.
-  - 2단계 구현 포인트: `MainViewModel`에 `SelectedOrder`(SetProperty) 추가, 필터는 `ICollectionView`와 ObservableCollection 필터링 중 선택(learning-log에 비교 기록), 필터 버튼에 `RelayCommand`를 처음 사용한다. 상세는 `Views/MainWindow.xaml`의 오른쪽 Border 자리에 채운다.
-  - 가짜 데이터의 #1024 합계는 14,500이다(화면설계서 SCR-001 그림과 같음).
-  - `OrderStatus`에 Canceled는 ORD-003에서 추가한다.
-  - 파일을 옮기거나 `.csproj`를 바꾼 뒤에는 VS에서 솔루션을 다시 연다. 빌드 전에는 실행 중인 앱을 닫는다(troubleshooting 참고).
+  - 결정 (사람이 A안 선택): "들어온 주문이 없습니다"는 전체 `Orders`가 0건일 때만 표시한다. 필터 결과가 0건인 것은 "주문 없음"과 다른 상황으로 보고, 빈 목록 그대로 둔다.
+  - ORD-002 주의: 상태를 바꾸면 화면이 갱신되어야 하므로 `Order.Status`에 변경 알림이 필요하다(지금 Order는 단순 POCO). 상태가 바뀐 뒤에는 `OrdersView.Refresh()`를 다시 불러야 현재 필터가 반영된다.
+  - RT-001 주의: 정렬은 처음 데이터를 넣을 때만 적용했다. 새 주문은 `Orders.Insert(0, ...)`로 넣거나 `OrdersView.SortDescriptions`를 추가해야 최신순이 유지된다.
+  - 빌드(/end) 전에는 실행 중인 앱을 닫는다(MSB3027 exe 잠금, troubleshooting 참고).
+  - 일정: 12-19 분량이었던 ORD-001 2단계를 12-18에 끝냈다. 하루 앞서 있음.
