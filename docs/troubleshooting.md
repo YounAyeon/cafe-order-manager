@@ -24,6 +24,13 @@ README의 "문제 해결 사례"와 면접 답변의 재료가 된다. 직접 �
 - 원인: 설치 전에 열어 둔 터미널은 갱신되기 전의 PATH를 그대로 쓴다.
 - 해결: 터미널이나 VS Code를 다시 열었다.
 - 배운 점: 환경 변수는 프로세스가 시작될 때 복사된다. 도구를 설치한 뒤에는 셸을 새로 연다.
+- 재발(SERVER): VS Code 터미널에서 `npm install`이 "'npm' 용어가 … 인식되지 않습니다"로 실패했다. 같은 원인이다. VS Code를 완전히 닫았다 열거나, 그 터미널에서 `$env:Path += ";C:\Program Files\nodejs"`를 실행한다. Reload Window로는 PATH가 다시 읽히지 않는다.
+
+### [SERVER] 서버를 끈 뒤 다시 켜면 EADDRINUSE (4000 포트 사용 중)
+- 문제: `npm start`로 띄운 서버를 끄고 `npm run start:chaos`로 다시 켜자 `listen EADDRINUSE :::4000`으로 바로 종료됐다.
+- 원인: 서버를 강제 종료할 때 npm 프로세스만 끝나고, 그 아래에서 실행되던 `node index.js`가 혼자 남아 포트를 계속 잡고 있었다(Windows는 부모를 끝내도 자식이 같이 끝나지 않는다).
+- 해결: `Get-NetTCPConnection -LocalPort 4000 -State Listen`으로 포트를 잡은 프로세스 번호를 찾고, 명령줄이 `node index.js`인 것을 확인한 뒤 `Stop-Process -Id <번호>`로 껐다. 터미널에서 `Ctrl+C`로 끄면 보통 생기지 않는다.
+- 배운 점: EADDRINUSE는 코드 문제가 아니라 이미 누가 그 포트를 쓰고 있다는 뜻이다. 남은 프로세스부터 찾는다.
 
 ### [ORD-001] 파일을 옮긴 뒤 VS에서 "'MainWindow.xaml'을(를) 여는 동안 '<MiscFiles>'에서 오류"
 - 문제: `MainWindow.xaml`을 `Views/`로 옮기자 Visual Studio가 0x80004005 오류를 냈다.
