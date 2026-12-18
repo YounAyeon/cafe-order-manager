@@ -18,6 +18,9 @@ flowchart LR
   WS -->|실시간 주문| S1
   REST -->|누락 주문 동기화| S1
   S2 -->|ESC/POS 바이트| F["output/receipt-*.bin"]
+  subgraph EL["electron/ (MIG)"]
+    EM["메인 프로세스<br/>main.js"] -->|창 생성, loadFile| ER["렌더러<br/>index.html"]
+  end
 ```
 
 ## 레이어 역할
@@ -73,5 +76,11 @@ stateDiagram-v2
 - `App.OnStartup`이 `Encoding.GetEncoding(949)`(CP949)를 `ReceiptService`에 넘긴다. 한글 2바이트, 영문·숫자 1바이트(ASCII와 같음).
 - 메뉴·합계 줄의 오른쪽 정렬(`TwoColumns`)은 `_encoding.GetByteCount`로 폭을 계산한다. CP949 바이트 수 = 프린터 칸 수(한 줄 32칸).
 - 한계: 한 줄을 넘는 긴 메뉴 이름은 공백 1칸만 두고 32칸을 넘긴다(줄바꿈 처리 없음). CP949에 없는 글자(이모지 등)는 `?`로 바뀐다.
+
+## Electron 이관 (MIG-001)
+- `electron/main.js`(메인 프로세스, Node): `BrowserWindow` 하나를 만들고 `index.html`을 연다. `contextIsolation: true`, `nodeIntegration: false`(렌더러에서 Node 기능 사용 불가).
+- `electron/index.html`(렌더러, 브라우저): preload 없음. MIG-002·003에서 브라우저 API(`fetch`, `WebSocket`)로 목업 서버에 직접 붙는다.
+- CSP 메타 태그: 자기 파일(`'self'`)과 `http://localhost:4000`, `ws://localhost:4000`만 허용.
+- 서버 코드는 바꾸지 않고 WPF와 같은 목업 서버를 함께 쓴다.
 
 > 구현하면서 실제 구조가 바뀌면 이 문서를 같이 고친다.

@@ -155,3 +155,9 @@
 - 왜 필요한가: C# `string`은 글자이고, 프린터에 보내는 것은 바이트다. 글자를 바이트로 바꾸는 규칙이 인코딩이고, 받는 쪽과 같은 규칙을 써야 한다. 국내 영수증 프린터는 CP949로 읽으므로 `Encoding.GetEncoding(949)`를 쓴다. `주문`은 UTF-8로 6바이트(`EC A3 BC EB AC B8`), CP949로 4바이트(`C1 D6 B9 AE`)다. UTF-8 바이트를 CP949로 읽으면 `二쇰Ц`처럼 깨진다. 영문·숫자는 두 인코딩 모두 ASCII와 같아서 멀쩡하다. 인코딩을 생성자로 주입해 둔 덕분에 `App.xaml.cs` 한 줄만 바꿨다.
 - 다른 방법: 프린터에 코드 페이지를 바꾸는 명령을 보내기(기종마다 명령이 다르다). UTF-8을 지원하는 프린터 쓰기(국내 매장 기종은 드물다). 정렬 폭은 한글 범위를 직접 판별하는 함수로 셀 수도 있지만, `_encoding.GetByteCount`가 CP949에서 한글 2·영문 1을 돌려주므로 그대로 인쇄 칸 수로 쓴다.
 - 오류가 나면 볼 곳: `[Text.Encoding]::GetEncoding(949).GetString([IO.File]::ReadAllBytes(경로))`로 읽어 본다. 한글이 깨지면 `App.xaml.cs`에서 넘긴 인코딩을 본다. `?`가 보이면 CP949에 없는 글자(이모지 등)다. 정렬이 어긋나면 `TwoColumns`의 바이트 계산을 본다. .NET 6 이상으로 옮기면 `GetEncoding(949)`가 `NotSupportedException`을 내므로 `CodePagesEncodingProvider`를 먼저 등록해야 한다.
+
+### [MIG-001] Electron의 두 프로세스와 보안 기본값 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: Electron 앱은 두 종류의 프로세스로 나뉜다. 메인 프로세스(`main.js`)는 Node에서 돌며 창을 만들고, 렌더러(`index.html`)는 창 안의 웹 페이지다. WPF로 치면 `App.OnStartup`이 창을 띄우는 쪽, XAML 화면이 렌더러에 가깝다. `contextIsolation: true`, `nodeIntegration: false`는 렌더러가 `require`·`fs` 같은 Node 기능을 못 쓰게 막아, 화면에 들어온 데이터(서버가 보낸 주문 등)가 PC 권한을 얻지 못하게 한다. 둘 다 기본값이지만 완료 기준이라 코드에 적었다. CSP 메타 태그는 페이지가 불러올 수 있는 곳을 자기 파일과 목업 서버로 제한한다.
+- 다른 방법: Electron Forge 템플릿(패키징·배포까지 만들어 주지만 범위 밖이고 파일이 많다). 렌더러에 Node 기능이 필요하면 preload + `contextBridge`로 필요한 함수만 연다(이번엔 `fetch`/`WebSocket`만 쓰므로 불필요). CSP는 메인 프로세스에서 응답 헤더로 붙일 수도 있다.
+- 오류가 나면 볼 곳: 창이 안 뜨면 `npm start`를 실행한 터미널(메인 프로세스 로그). 화면이 비면 개발자 도구(Ctrl+Shift+I) Console. 서버 연결이 막히면 Console의 "Refused to connect ... Content Security Policy"와 `connect-src` 주소·포트. `npm`을 인식하지 못하면 troubleshooting의 Node PATH 항목.

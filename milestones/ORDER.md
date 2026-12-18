@@ -28,7 +28,7 @@
 
 ## WPF 완료 후 남는 시간: 이관 (MIG)
 PRT-002까지 끝난 뒤에만 시작한다. **12-23 정오까지 끝나지 않으면 남은 MIG는 중단하고 마무리로 넘어간다.**
-- [ ] MIG-001: Electron 앱 생성, 빈 창
+- [x] MIG-001: Electron 앱 생성, 빈 창 (12-18 완료)
 - [ ] MIG-002: Electron 주문 목록 (GET /orders)
 - [ ] MIG-003: Electron 실시간 수신 (WebSocket, 중복·깨진 JSON 처리)
 - [ ] MIG-004: React Native(web) 주문 목록 + 세 클라이언트 비교
