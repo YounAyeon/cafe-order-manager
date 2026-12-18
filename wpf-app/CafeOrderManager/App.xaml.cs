@@ -1,4 +1,6 @@
 ﻿using System;
+using System.IO;
+using System.Text;
 using System.Threading;
 using System.Windows;
 using CafeOrderManager.Services;
@@ -19,6 +21,9 @@ namespace CafeOrderManager
         /// <summary>REST 주소. 누락 주문 동기화(GET /orders)에 쓴다. 끝의 /가 있어야 "orders"가 뒤에 붙는다.</summary>
         private const string ApiBaseUrl = "http://localhost:4000/";
 
+        /// <summary>영수증 맨 위에 찍는 가게명 (PRT-001).</summary>
+        private const string StoreName = "Cafe Order Manager";
+
         /// <summary>앱을 닫을 때 수신 루프를 멈추는 신호.</summary>
         private readonly CancellationTokenSource _shutdown = new CancellationTokenSource();
 
@@ -27,7 +32,13 @@ namespace CafeOrderManager
             base.OnStartup(e);
 
             var socket = new OrderSocketService(new OrderApiClient(new Uri(ApiBaseUrl)));
-            var viewModel = new MainViewModel(new MessageBoxDialogService(), socket);
+            // 영수증: 실행 파일 옆 output/ 폴더에 저장. 인코딩은 PRT-001에서 UTF-8, PRT-002에서 CP949로 바꾼다.
+            var receipt = new ReceiptService(
+                Encoding.UTF8,
+                StoreName,
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "output"));
+
+            var viewModel = new MainViewModel(new MessageBoxDialogService(), socket, receipt);
             new MainWindow(viewModel).Show();
 
             // 연결과 수신은 뒤에서 계속 돈다. 기다리지 않는다(await 하지 않음).
