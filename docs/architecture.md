@@ -59,4 +59,9 @@ stateDiagram-v2
 - 마지막 주문 시각은 `OrderSocketService`가 기억한다(WebSocket 수신과 동기화 모두 `Publish`를 거친다).
 - 소켓을 먼저 연결하고 동기화한다. 동기화 중 생긴 주문은 소켓으로 들어오므로 빠지지 않는다(겹칠 수 있음 → RT-003).
 
+## 잘못된 메시지 처리 (RT-004)
+- 메시지 하나: 파싱(`JsonException`) → type 확인 → order 확인 → `OrderDto.Validate()`(필수 필드) → `ToOrder()` → `Publish`. 어느 단계든 실패하면 로그만 남기고 그 메시지만 건너뛴다.
+- 안전망 두 겹: `HandleMessage`의 `catch (Exception)`(메시지 단위, 수신 루프 유지), `ConnectAndReceiveAsync`의 `catch (Exception) when (!(ex is OperationCanceledException))`(연결 단위, 재연결 루프 유지). 앱 종료 취소는 삼키지 않는다.
+- 동기화 응답(`OrderApiClient`)은 Validate를 통과하지 못한 주문만 건너뛴다. 응답 JSON 자체가 깨지면 동기화 실패로 보고 재연결한다.
+
 > 구현하면서 실제 구조가 바뀌면 이 문서를 같이 고친다.

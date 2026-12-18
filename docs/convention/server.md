@@ -25,4 +25,4 @@
 ## 실행 모드
 - `npm start`: 수동. 주문은 `POST /orders`로만 생긴다.
 - `npm run start:auto`: 10초마다 주문 자동 생성. 간격은 환경 변수 `AUTO_INTERVAL_MS`로 바꾼다.
-- `npm run start:chaos`: 자동 생성 + 30% 확률로 같은 주문을 두 번 보내고(RT-003), 20% 확률로 잘린 JSON을 보낸다(RT-004).
+- `npm run start:chaos`: 자동 생성 + 30% 확률로 같은 주문을 두 번 보내고(RT-003), 20% 확률로 잘린 JSON을 보내고(RT-004), 20% 확률로 필수 필드가 빠지거나 잘못된 메시지를 보낸다(RT-004: id·createdAt 없음, status 잘못됨, items 비어 있음·null, qty 0). 필드 누락 메시지의 번호는 9001부터라 클라이언트가 걸러내지 못하면 목록에 #9001 같은 번호가 보인다.
