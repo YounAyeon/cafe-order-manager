@@ -26,6 +26,12 @@ README의 "문제 해결 사례"와 면접 답변의 재료가 된다. 직접 �
 - 배운 점: 환경 변수는 프로세스가 시작될 때 복사된다. 도구를 설치한 뒤에는 셸을 새로 연다.
 - 재발(SERVER): VS Code 터미널에서 `npm install`이 "'npm' 용어가 … 인식되지 않습니다"로 실패했다. 같은 원인이다. VS Code를 완전히 닫았다 열거나, 그 터미널에서 `$env:Path += ";C:\Program Files\nodejs"`를 실행한다. Reload Window로는 PATH가 다시 읽히지 않는다.
 
+### [RT-002] PR이 develop이 아니라 main으로 머지됨
+- 문제: RT-002 PR(#6)이 main으로 머지되어 `origin/develop`은 RT-001에 머물러 있었다.
+- 원인: 저장소 기본 브랜치가 main이라 GitHub에서 PR을 만들 때 base가 main으로 잡혔다.
+- 해결: main이 develop보다 RT-002 머지 하나만 앞서 있는 것을 확인(`git log origin/develop..origin/main`)하고, develop을 fast-forward로 맞췄다(`git merge --ff-only origin/main` 후 `git push origin develop`). main을 되돌리지는 않았다. Revert는 나중에 develop → main 머지 때 RT-002가 빠지는 함정이 있고, force push는 원격 이력을 지운다.
+- 배운 점: PR을 만들 때 base 드롭다운을 확인한다. 저장소 Settings → General → Default branch를 develop으로 바꾸면 기본값이 develop이 된다.
+
 ### [SERVER] 서버를 끈 뒤 다시 켜면 EADDRINUSE (4000 포트 사용 중)
 - 문제: `npm start`로 띄운 서버를 끄고 `npm run start:chaos`로 다시 켜자 `listen EADDRINUSE :::4000`으로 바로 종료됐다.
 - 원인: 서버를 강제 종료할 때 npm 프로세스만 끝나고, 그 아래에서 실행되던 `node index.js`가 혼자 남아 포트를 계속 잡고 있었다(Windows는 부모를 끝내도 자식이 같이 끝나지 않는다).
