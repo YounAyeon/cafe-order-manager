@@ -20,6 +20,7 @@ namespace CafeOrderManager.Views.Converters
                 case OrderStatus.Pending: return "대기";
                 case OrderStatus.Accepted: return "접수";
                 case OrderStatus.Completed: return "완료";
+                case OrderStatus.Canceled: return "취소";
                 default: return status.ToString();
             }
         }

@@ -65,3 +65,15 @@
 - 왜 필요한가: 버튼을 `Command`에 바인딩하면 WPF가 `CanExecute` 결과대로 버튼을 활성/비활성으로 바꾼다. 화면 코드에서 `IsEnabled`를 직접 다룰 필요가 없다. 상태를 바꾼 직후에는 `CommandManager.InvalidateRequerySuggested()`로 다시 계산을 요청해, 클릭이나 포커스 이동 없이도 버튼 상태가 바로 바뀌게 했다.
 - 다른 방법: `RelayCommand`에 `RaiseCanExecuteChanged()`를 두고 필요한 때 직접 부르는 방식. 다시 계산하는 시점이 명확하지만 부르는 곳을 빠뜨리기 쉽다.
 - 오류가 나면 볼 곳: 버튼이 늘 비활성이면 출력 창의 바인딩 오류를 본다. 버튼이 상세 영역(`DataContext=SelectedOrder`) 안에 있으면 `AcceptCommand`를 `Order`에서 찾게 되므로 위치를 확인한다.
+
+### [ORD-003] IDialogService와 생성자 주입 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: `MessageBox`는 화면 기술이라 ViewModel이 직접 부르면 레이어 규칙에 어긋나고, 테스트 중에 창이 떠서 멈춘다. ViewModel은 `IDialogService.Confirm`만 알고, 실제 구현(`MessageBoxDialogService`)은 View 쪽에서 생성자로 넘긴다. 테스트에서는 항상 예/아니오를 돌려주는 가짜 구현을 넘기면 된다.
+- 다른 방법: ViewModel이 이벤트를 내보내고 View가 받아서 대화상자를 띄우는 방식, MVVM 라이브러리의 Messenger, DI 컨테이너(Microsoft.Extensions.DependencyInjection)로 조립하는 방식. 조립 위치를 `App.xaml.cs`의 `OnStartup`으로 옮기는 것도 가능하다(서비스가 늘어나면 고려).
+- 오류가 나면 볼 곳: [취소]를 눌러도 창이 안 뜨면 code-behind가 `MessageBoxDialogService`를 넘기는지 본다(디자이너용 빈 생성자는 항상 아니오). 디자이너 미리보기가 안 나오면 매개변수 없는 생성자가 있는지 본다.
+
+### [ORD-003] 상태 전이를 허용 목록으로 관리하기 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: `CanChangeTo`는 허용되는 변경만 나열하고 나머지는 모두 false다. 그래서 `Canceled`를 추가할 때 "취소된 주문은 다른 상태로 못 간다"를 따로 쓰지 않아도 자동으로 막혔다.
+- 다른 방법: 금지되는 변경을 나열하는 방식은 상태가 늘 때마다 빠뜨리기 쉽다. 상태가 더 많아지면 `Dictionary<OrderStatus, OrderStatus[]>` 같은 전이 표로 데이터화한다.
+- 오류가 나면 볼 곳: 버튼이 예상과 다르게 켜지면 `Order.CanChangeTo`의 switch 조건을 본다. 목록에 영어 상태명이 보이면 Converter의 `case`가 빠졌다.

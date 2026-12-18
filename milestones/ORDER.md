@@ -11,7 +11,7 @@
 ## 12-19 (토) 주문 관리
 - [x] ORD-001: 필터, 상세, 합계 (12-18에 앞당겨 완료)
 - [x] ORD-002: 상태 변경 + CanExecute (12-18 완료)
-- [ ] ORD-003: 주문 취소 + IDialogService
+- [x] ORD-003: 주문 취소 + IDialogService (12-18 완료)
 
 ## 12-20 (일) 실시간 수신
 - [ ] SERVER: Node 목업 서버 (REST + WebSocket)

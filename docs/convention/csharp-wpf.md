@@ -7,7 +7,7 @@ wpf-app/CafeOrderManager/
 ├── ViewModels/    ViewModelBase.cs, RelayCommand.cs, MainViewModel.cs
 ├── Views/         MainWindow.xaml
 │   └── Converters/  OrderStatusToTextConverter.cs (화면 표시용 값 변환)
-├── Services/      IOrderSocketService.cs, OrderSocketService.cs, ReceiptService.cs, IDialogService.cs
+├── Services/      IOrderSocketService.cs, OrderSocketService.cs, ReceiptService.cs, IDialogService.cs, MessageBoxDialogService.cs
 └── App.xaml
 ```
 

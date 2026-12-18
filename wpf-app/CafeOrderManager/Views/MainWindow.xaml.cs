@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using CafeOrderManager.Services;
 using CafeOrderManager.ViewModels;
 
 namespace CafeOrderManager.Views
@@ -11,7 +12,7 @@ namespace CafeOrderManager.Views
         public MainWindow()
         {
             InitializeComponent();
-            DataContext = new MainViewModel();
+            DataContext = new MainViewModel(new MessageBoxDialogService());
         }
     }
 }
