@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <!-- CSP: 이 파일 안의 스크립트·스타일과 목업 서버(localhost:4000)만 허용한다.
+       connect-src는 MIG-002(GET /orders)와 MIG-003(WebSocket)에서 쓴다. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src http://localhost:4000 ws://localhost:4000">
+  <title>Cafe Order Manager</title>
+</head>
+<body>
+  <h1>Cafe Order Manager</h1>
+</body>
+</html>

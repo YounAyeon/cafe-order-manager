@@ -88,9 +88,9 @@
 - **처리**: Electron 메인 프로세스가 창 하나를 띄운다. 보안 기본값(`contextIsolation: true`, `nodeIntegration: false`)을 유지한다
 - **출력**: "Cafe Order Manager" 제목의 빈 창
 - **완료 기준**
-  - [ ] `electron/`에서 `npm install` 후 `npm start`로 창이 뜬다
-  - [ ] `contextIsolation`이 true이고 `nodeIntegration`이 false다
-  - [ ] `node_modules/`가 git에 포함되지 않는다
+  - [x] `electron/`에서 `npm install` 후 `npm start`로 창이 뜬다
+  - [x] `contextIsolation`이 true이고 `nodeIntegration`이 false다
+  - [x] `node_modules/`가 git에 포함되지 않는다
 
 ## MIG-002 Electron 주문 목록 표시 (SCR-001 ③)
 - **입력**: 앱 시작
