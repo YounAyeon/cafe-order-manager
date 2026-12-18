@@ -33,6 +33,7 @@ README의 "문제 해결 사례"와 면접 답변의 재료가 된다. 직접 �
 - 해결: 터미널이나 VS Code를 다시 열었다.
 - 배운 점: 환경 변수는 프로세스가 시작될 때 복사된다. 도구를 설치한 뒤에는 셸을 새로 연다.
 - 재발(SERVER): VS Code 터미널에서 `npm install`이 "'npm' 용어가 … 인식되지 않습니다"로 실패했다. 같은 원인이다. VS Code를 완전히 닫았다 열거나, 그 터미널에서 `$env:Path += ";C:\Program Files\nodejs"`를 실행한다. Reload Window로는 PATH가 다시 읽히지 않는다.
+- 재발(MIG-002): 서버를 띄운 터미널과 다른 새 터미널에서 `electron/`의 `npm start`가 같은 오류로 실패했다. 같은 해결(`$env:Path += ";C:\Program Files\nodejs"`)로 실행했다. 새 터미널마다 다시 해야 하므로 VS Code를 완전히 다시 여는 것이 근본 해결이다.
 
 ### [RT-002] PR이 develop이 아니라 main으로 머지됨
 - 문제: RT-002 PR(#6)이 main으로 머지되어 `origin/develop`은 RT-001에 머물러 있었다.
