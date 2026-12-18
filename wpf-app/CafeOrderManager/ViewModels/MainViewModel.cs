@@ -6,6 +6,7 @@ using System.Linq;
 using System.Windows.Data;
 using System.Windows.Input;
 using CafeOrderManager.Models;
+using CafeOrderManager.Services;
 
 namespace CafeOrderManager.ViewModels
 {
@@ -55,8 +56,19 @@ namespace CafeOrderManager.ViewModels
         /// <summary>⑤ [완료]: 선택한 주문이 접수일 때만 실행 가능.</summary>
         public ICommand CompleteCommand { get; }
 
-        public MainViewModel()
+        /// <summary>⑤ [취소]: 선택한 주문이 대기·접수일 때만 실행 가능. 확인을 받은 뒤 취소한다.</summary>
+        public ICommand CancelCommand { get; }
+
+        private readonly IDialogService _dialog;
+
+        /// <summary>XAML 디자이너 미리보기 전용. 실제 실행에서는 아래 생성자를 쓴다.</summary>
+        public MainViewModel() : this(new DesignTimeDialogService()) { }
+
+        /// <summary>대화상자를 바깥에서 넘겨받는다(생성자 주입). ViewModel은 무엇이 뜨는지 모른다.</summary>
+        public MainViewModel(IDialogService dialog)
         {
+            _dialog = dialog ?? throw new ArgumentNullException(nameof(dialog));
+
             // 최신순: 주문 시각이 늦은 것이 위로 온다.
             foreach (var order in CreateSampleOrders().OrderByDescending(o => o.CreatedAt))
             {
@@ -74,6 +86,23 @@ namespace CafeOrderManager.ViewModels
             CompleteCommand = new RelayCommand(
                 _ => ChangeSelectedStatus(OrderStatus.Completed),
                 _ => CanChangeSelected(OrderStatus.Completed));
+            CancelCommand = new RelayCommand(
+                _ => CancelSelected(),
+                _ => CanChangeSelected(OrderStatus.Canceled));
+        }
+
+        private void CancelSelected()
+        {
+            bool confirmed = _dialog.Confirm($"주문 #{SelectedOrder.OrderNo}을(를) 취소할까요?", "주문 취소");
+            if (!confirmed) return; // 아니오: 아무것도 바꾸지 않는다.
+
+            ChangeSelectedStatus(OrderStatus.Canceled);
+        }
+
+        /// <summary>디자이너에서 쓰는 대화상자. 아무것도 띄우지 않고 항상 아니오.</summary>
+        private sealed class DesignTimeDialogService : IDialogService
+        {
+            public bool Confirm(string message, string title) => false;
         }
 
         /// <summary>규칙 자체는 Order.CanChangeTo에 있고, ViewModel은 "선택이 있는가"만 더한다.</summary>

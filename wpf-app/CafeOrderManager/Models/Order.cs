@@ -38,11 +38,23 @@ namespace CafeOrderManager.Models
             }
         }
 
-        /// <summary>허용되는 변경: 대기 → 접수, 접수 → 완료. 완료된 주문은 바꿀 수 없다.</summary>
+        /// <summary>
+        /// 허용되는 변경만 나열한다: 대기 → 접수, 접수 → 완료, 대기·접수 → 취소.
+        /// 여기 없는 변경은 모두 불가이므로 완료·취소된 주문은 어떤 상태로도 바뀌지 않는다.
+        /// </summary>
         public bool CanChangeTo(OrderStatus next)
         {
-            return (Status == OrderStatus.Pending && next == OrderStatus.Accepted)
-                || (Status == OrderStatus.Accepted && next == OrderStatus.Completed);
+            switch (next)
+            {
+                case OrderStatus.Accepted:
+                    return Status == OrderStatus.Pending;
+                case OrderStatus.Completed:
+                    return Status == OrderStatus.Accepted;
+                case OrderStatus.Canceled:
+                    return Status == OrderStatus.Pending || Status == OrderStatus.Accepted;
+                default:
+                    return false;
+            }
         }
 
         public void ChangeStatus(OrderStatus next)

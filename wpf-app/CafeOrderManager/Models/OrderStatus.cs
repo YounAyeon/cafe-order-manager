@@ -5,6 +5,7 @@ namespace CafeOrderManager.Models
     {
         Pending,   // 대기
         Accepted,  // 접수
-        Completed  // 완료
+        Completed, // 완료
+        Canceled   // 취소
     }
 }
