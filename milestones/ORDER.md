@@ -4,8 +4,8 @@
 `/start`는 위에서부터 체크되지 않은 첫 항목을 다음 작업 후보로 고른다.
 
 ## 12-18 (금) 하네스 + MVVM 기반
-- [ ] HARNESS: 레포 생성, 하네스 파일 커밋, setup.bat 실행
-- [ ] HARNESS: WPF 앱(.NET Framework 4.8) 프로젝트 생성, 빈 창 실행
+- [x] HARNESS: 레포 생성, 하네스 파일 커밋, setup.bat 실행
+- [x] HARNESS: WPF 앱(.NET Framework 4.8) 프로젝트 생성, 빈 창 실행
 - [ ] ORD-001: Model, ViewModelBase, RelayCommand, 가짜 주문 목록 바인딩
 
 ## 12-19 (토) 주문 관리
