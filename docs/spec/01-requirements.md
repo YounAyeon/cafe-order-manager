@@ -28,4 +28,6 @@
 | NFR-003 | 연결 상태(연결됨/재연결 중/끊김)를 화면에서 알 수 있다 |
 
 ## 범위 밖
-메뉴 관리, 로그인, DB 저장, 실제 프린터 하드웨어 출력, Electron/React Native 이관
+메뉴 관리, 로그인, DB 저장, 실제 프린터 하드웨어 출력, 이관 앱(Electron/React Native)의 주문 목록 외 기능
+
+> Electron + React Native(web) 주문 목록 이관은 최소 범위로 포함한다 (MIG-001~004, WPF 핵심 기능 완료 후).
