@@ -1,0 +1,63 @@
+﻿<Window x:Class="CafeOrderManager.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:CafeOrderManager.ViewModels"
+        xmlns:conv="clr-namespace:CafeOrderManager.Views.Converters"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:MainViewModel, IsDesignTimeCreatable=True}"
+        Title="Cafe Order Manager" Height="500" Width="860">
+
+    <Window.Resources>
+        <conv:OrderStatusToTextConverter x:Key="StatusToText" />
+    </Window.Resources>
+
+    <!-- SCR-001: 왼쪽 ③ 주문 목록 / 오른쪽 ④ 주문 상세(ORD-001 2단계에서 채움) -->
+    <Grid Margin="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ③ 주문 목록 -->
+        <Grid Grid.Column="0" Margin="0,0,12,0">
+            <ListBox ItemsSource="{Binding Orders}"
+                     HorizontalContentAlignment="Stretch">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="4,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="60" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding OrderNo, StringFormat='#{0}'}" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="1" Text="{Binding Summary}" />
+                            <TextBlock Grid.Column="2" Text="{Binding Status, Converter={StaticResource StatusToText}}" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- 예외: 주문이 0건이면 안내 문구 -->
+            <TextBlock Text="들어온 주문이 없습니다"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="Gray">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Orders.Count}" Value="0">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </Grid>
+
+        <!-- ④ 주문 상세: ORD-001 2단계 -->
+        <Border Grid.Column="1" BorderBrush="LightGray" BorderThickness="1" />
+    </Grid>
+</Window>

@@ -24,3 +24,21 @@ README의 "문제 해결 사례"와 면접 답변의 재료가 된다. 직접 �
 - 원인: 설치 전에 열어 둔 터미널은 갱신되기 전의 PATH를 그대로 쓴다.
 - 해결: 터미널이나 VS Code를 다시 열었다.
 - 배운 점: 환경 변수는 프로세스가 시작될 때 복사된다. 도구를 설치한 뒤에는 셸을 새로 연다.
+
+### [ORD-001] 파일을 옮긴 뒤 VS에서 "'MainWindow.xaml'을(를) 여는 동안 '<MiscFiles>'에서 오류"
+- 문제: `MainWindow.xaml`을 `Views/`로 옮기자 Visual Studio가 0x80004005 오류를 냈다.
+- 원인: VS가 옮기기 전 경로의 탭을 계속 열고 있었고, 바뀐 `.csproj`를 아직 다시 읽지 않았다(`<MiscFiles>`는 프로젝트에 속하지 않은 파일이라는 뜻).
+- 해결: 그 탭을 닫고 솔루션을 닫았다가 다시 열었다. 그래도 안 되면 `wpf-app/.vs` 폴더를 지운다.
+- 배운 점: 바깥(Claude Code, git)에서 파일을 옮기거나 `.csproj`를 고친 뒤에는 VS에서 솔루션을 다시 연다.
+
+### [ORD-001] 빌드 오류 MSB3027 "CafeOrderManager.exe 파일이 다른 프로세스에서 사용 중"
+- 문제: `scripts/end-check.sh` 빌드가 exe를 복사하지 못하고 실패했다.
+- 원인: F5로 띄운 앱이 아직 실행 중이라 Windows가 `bin\Debug\CafeOrderManager.exe`를 잠그고 있었다. 컴파일 자체는 통과했다.
+- 해결: 앱 창을 닫고(또는 VS에서 Shift+F5) 다시 빌드했다.
+- 배운 점: 실행 중인 exe는 덮어쓸 수 없다. 빌드 오류 중 MSB3021/MSB3027은 코드 문제가 아니라 파일 잠금 문제다.
+
+### [ORD-001] VS Code C# Dev Kit "프로젝트 구성을 검색할 수 없습니다"
+- 문제: VS Code에서 C# 확장 오류 알림이 뜨고 언어 서버가 충돌했다.
+- 원인: C# Dev Kit은 SDK 스타일 `.csproj`를 기준으로 동작해서, .NET Framework 4.8의 예전 형식 `.csproj`를 읽지 못한다.
+- 해결: 역할을 나눴다. 편집·실행은 Visual Studio 2022, Claude Code·git은 VS Code에서 한다. 알림이 거슬리면 확장을 "사용 안 함(작업 영역)"으로 끈다. 빌드 확인은 `scripts/build.sh`(MSBuild)로 한다.
+- 배운 점: 편집기 오류 표시와 실제 빌드 결과는 다를 수 있다. 판단은 MSBuild 결과로 한다.
