@@ -49,6 +49,12 @@ namespace CafeOrderManager.ViewModels
         /// <summary>필터 버튼 명령. CommandParameter로 OrderStatus 값(전체는 null)을 받는다.</summary>
         public ICommand FilterCommand { get; }
 
+        /// <summary>⑤ [접수]: 선택한 주문이 대기일 때만 실행 가능.</summary>
+        public ICommand AcceptCommand { get; }
+
+        /// <summary>⑤ [완료]: 선택한 주문이 접수일 때만 실행 가능.</summary>
+        public ICommand CompleteCommand { get; }
+
         public MainViewModel()
         {
             // 최신순: 주문 시각이 늦은 것이 위로 온다.
@@ -61,6 +67,30 @@ namespace CafeOrderManager.ViewModels
             OrdersView.Filter = MatchesFilter;
 
             FilterCommand = new RelayCommand(parameter => SelectedFilter = parameter as OrderStatus?);
+
+            AcceptCommand = new RelayCommand(
+                _ => ChangeSelectedStatus(OrderStatus.Accepted),
+                _ => CanChangeSelected(OrderStatus.Accepted));
+            CompleteCommand = new RelayCommand(
+                _ => ChangeSelectedStatus(OrderStatus.Completed),
+                _ => CanChangeSelected(OrderStatus.Completed));
+        }
+
+        /// <summary>규칙 자체는 Order.CanChangeTo에 있고, ViewModel은 "선택이 있는가"만 더한다.</summary>
+        private bool CanChangeSelected(OrderStatus next)
+        {
+            return SelectedOrder != null && SelectedOrder.CanChangeTo(next);
+        }
+
+        private void ChangeSelectedStatus(OrderStatus next)
+        {
+            SelectedOrder.ChangeStatus(next);
+
+            // 바뀐 상태로 필터를 다시 적용한다. 필터 밖으로 나가면 선택도 해제된다(ApplyFilter).
+            ApplyFilter();
+
+            // 버튼 활성 여부를 바로 다시 계산하게 한다.
+            CommandManager.InvalidateRequerySuggested();
         }
 
         private bool MatchesFilter(object item)
@@ -88,29 +118,26 @@ namespace CafeOrderManager.ViewModels
         {
             DateTime today = DateTime.Today;
 
-            yield return new Order
+            yield return new Order(OrderStatus.Accepted)
             {
                 OrderNo = 1023,
                 CreatedAt = today.AddHours(13).AddMinutes(55),
-                Status = OrderStatus.Accepted,
                 Items = { new OrderItem { MenuName = "카페라떼", Quantity = 1, UnitPrice = 5000 } }
             };
-            yield return new Order
+            yield return new Order(OrderStatus.Pending)
             {
                 OrderNo = 1024,
                 CreatedAt = today.AddHours(14).AddMinutes(2),
-                Status = OrderStatus.Pending,
                 Items =
                 {
                     new OrderItem { MenuName = "아메리카노", Quantity = 2, UnitPrice = 4500 },
                     new OrderItem { MenuName = "치즈케이크", Quantity = 1, UnitPrice = 5500 }
                 }
             };
-            yield return new Order
+            yield return new Order(OrderStatus.Completed)
             {
                 OrderNo = 1022,
                 CreatedAt = today.AddHours(13).AddMinutes(48),
-                Status = OrderStatus.Completed,
                 Items = { new OrderItem { MenuName = "바닐라라떼", Quantity = 1, UnitPrice = 5500 } }
             };
         }
