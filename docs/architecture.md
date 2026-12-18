@@ -4,8 +4,9 @@
 ```mermaid
 flowchart LR
   subgraph Server["server/ (Node 목업)"]
-    REST["REST API<br/>GET /orders"]
-    WS["WebSocket<br/>order.created"]
+    REST["REST API<br/>GET /orders(?since=)<br/>POST /orders"]
+    WS["WebSocket /ws<br/>order.created"]
+    REST -->|POST·자동 생성 시 전송| WS
   end
   subgraph WPF["wpf-app/ (C# WPF)"]
     V["View<br/>MainWindow.xaml"] -->|바인딩| VM["ViewModel<br/>MainViewModel"]

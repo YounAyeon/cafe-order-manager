@@ -14,7 +14,7 @@
 - [x] ORD-003: 주문 취소 + IDialogService (12-18 완료)
 
 ## 12-20 (일) 실시간 수신
-- [ ] SERVER: Node 목업 서버 (REST + WebSocket)
+- [x] SERVER: Node 목업 서버 (REST + WebSocket) (12-18 완료)
 - [ ] RT-001: WebSocket 수신 + Dispatcher
 
 ## 12-21 (월) 안정화

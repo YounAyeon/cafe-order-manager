@@ -77,3 +77,15 @@
 - 왜 필요한가: `CanChangeTo`는 허용되는 변경만 나열하고 나머지는 모두 false다. 그래서 `Canceled`를 추가할 때 "취소된 주문은 다른 상태로 못 간다"를 따로 쓰지 않아도 자동으로 막혔다.
 - 다른 방법: 금지되는 변경을 나열하는 방식은 상태가 늘 때마다 빠뜨리기 쉽다. 상태가 더 많아지면 `Dictionary<OrderStatus, OrderStatus[]>` 같은 전이 표로 데이터화한다.
 - 오류가 나면 볼 곳: 버튼이 예상과 다르게 켜지면 `Order.CanChangeTo`의 switch 조건을 본다. 목록에 영어 상태명이 보이면 Converter의 `case`가 빠졌다.
+
+### [SERVER] Express와 ws를 한 포트에서 같이 쓰기 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: `http.createServer(app)`로 만든 서버 하나를 Express(REST)와 `WebSocketServer({ server, path: '/ws' })`가 함께 쓴다. 클라이언트는 4000 포트 하나만 알면 `GET /orders`와 `ws://localhost:4000/ws`를 모두 쓸 수 있다. `POST /orders`나 자동 생성으로 주문을 만들면 `wss.clients`를 돌며 연결된 모든 클라이언트에 `order.created`를 보낸다(브로드캐스트).
+- 다른 방법: REST와 WebSocket을 다른 포트로 띄울 수 있다(설정이 두 개가 된다). Socket.IO를 쓰면 재연결·방(room)이 내장돼 있지만, WPF 쪽 `ClientWebSocket`은 일반 WebSocket이라 Socket.IO 프로토콜과 맞지 않는다. 데이터는 DB 대신 메모리 배열에 두었다(범위 밖, 서버를 끄면 사라진다).
+- 오류가 나면 볼 곳: 서버 콘솔의 `[ws] 연결됨`, `[order] #… 생성, N개 클라이언트에 전송`. N이 0이면 클라이언트가 연결되지 않은 것이다. `EADDRINUSE`면 남은 서버 프로세스를 찾는다(troubleshooting).
+
+### [SERVER] since 동기화와 chaos 모드 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: `GET /orders?since=<마지막 주문 시각>`은 연결이 끊긴 동안 놓친 주문만 돌려준다(RT-002). chaos 모드는 같은 주문을 두 번 보내거나(30%) 중간에서 잘린 JSON을 보내서(20%) RT-003·RT-004의 예외 처리를 실제로 시험할 수 있게 한다. 처음 데이터 시각은 고정값이 아니라 "서버 시작 기준 몇 분 전"이다. 고정값이면 그보다 이른 시간에 켰을 때 새 주문이 더 과거가 되어 최신순과 since가 어긋난다.
+- 다른 방법: since 대신 마지막 주문 id(`?afterId=1024`)로 동기화할 수 있다. 시각 비교보다 단순하지만 명세(RT-002)가 시각 기준이다. chaos를 확률 대신 "N번째마다"로 정하면 결과가 매번 같아 테스트가 쉽다.
+- 오류가 나면 볼 곳: since 결과가 비어 있으면 `+09:00`의 `+`가 URL에서 공백으로 바뀌었는지 본다. 클라이언트는 `%2B`로 인코딩하고(C#은 `Uri.EscapeDataString`), 서버는 공백을 `+`로 되돌린다. 시각을 읽지 못하면 400이 온다.
