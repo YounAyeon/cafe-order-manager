@@ -33,7 +33,7 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- ① 상단 바: 연결 상태 (RT-001). 연결됨 초록 / 연결 중 노랑 / 끊김 빨강 -->
+        <!-- ① 상단 바: 연결 상태 (RT-001, RT-002). 연결됨 초록 / 재연결 중 노랑 / 끊김 빨강 -->
         <DockPanel Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,10">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Ellipse Width="10" Height="10" Margin="0,0,6,0">
@@ -41,7 +41,7 @@
                         <Style TargetType="Ellipse">
                             <Setter Property="Fill" Value="IndianRed" />
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding ConnectionState}" Value="{x:Static models:ConnectionState.Connecting}">
+                                <DataTrigger Binding="{Binding ConnectionState}" Value="{x:Static models:ConnectionState.Reconnecting}">
                                     <Setter Property="Fill" Value="Gold" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding ConnectionState}" Value="{x:Static models:ConnectionState.Connected}">
@@ -56,8 +56,8 @@
                         <Style TargetType="TextBlock">
                             <Setter Property="Text" Value="끊김" />
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding ConnectionState}" Value="{x:Static models:ConnectionState.Connecting}">
-                                    <Setter Property="Text" Value="연결 중" />
+                                <DataTrigger Binding="{Binding ConnectionState}" Value="{x:Static models:ConnectionState.Reconnecting}">
+                                    <Setter Property="Text" Value="재연결 중" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding ConnectionState}" Value="{x:Static models:ConnectionState.Connected}">
                                     <Setter Property="Text" Value="연결됨" />

@@ -18,8 +18,8 @@ namespace CafeOrderManager.Services
         event EventHandler<ConnectionState> ConnectionStateChanged;
 
         /// <summary>
-        /// 연결하고, 연결이 끊기거나 취소될 때까지 메시지를 받는다.
-        /// 연결 실패나 끊김은 예외로 던지지 않고 상태(Disconnected)로 알린다.
+        /// 연결하고 메시지를 받는다. 끊기면 간격을 늘려 가며 다시 연결하고, 연결될 때마다 놓친 주문을 가져온다.
+        /// 취소될 때(앱 종료)까지 끝나지 않는다. 연결 실패나 끊김은 예외로 던지지 않고 상태로 알린다.
         /// </summary>
         Task RunAsync(Uri serverUri, CancellationToken cancellationToken);
     }

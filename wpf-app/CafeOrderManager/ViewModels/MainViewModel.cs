@@ -84,14 +84,17 @@ namespace CafeOrderManager.ViewModels
 
             if (socket != null)
             {
+                // 실행할 때: 처음 목록은 첫 연결의 GET /orders가 채운다 (RT-002).
                 socket.OrderReceived += OnOrderReceived;
                 socket.ConnectionStateChanged += OnConnectionStateChanged;
             }
-
-            // 최신순: 주문 시각이 늦은 것이 위로 온다.
-            foreach (var order in CreateSampleOrders().OrderByDescending(o => o.CreatedAt))
+            else
             {
-                Orders.Add(order);
+                // 디자이너 미리보기(소켓 없음)에서만 가짜 데이터를 보여 준다. 최신순으로 넣는다.
+                foreach (var order in CreateSampleOrders().OrderByDescending(o => o.CreatedAt))
+                {
+                    Orders.Add(order);
+                }
             }
 
             OrdersView = CollectionViewSource.GetDefaultView(Orders);
@@ -183,7 +186,7 @@ namespace CafeOrderManager.ViewModels
         /// <summary>
         /// 화면설계서 SCR-001 그림의 가짜 주문 3건.
         /// 정렬이 실제로 동작하는지 보려고 일부러 섞인 순서로 만든다.
-        /// 서버의 시작 데이터(#1022~#1024)와 같은 주문이다. 서버에서 처음 목록을 받아 오는 방식은 RT-002 동기화 때 정한다.
+        /// XAML 디자이너 미리보기 전용. 실행할 때는 서버의 GET /orders가 처음 목록을 채운다 (RT-002).
         /// </summary>
         private static IEnumerable<Order> CreateSampleOrders()
         {

@@ -87,7 +87,14 @@ function createOrder(items) {
 // ---------- WebSocket ----------
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: '/ws' });
+// POST /ws/disconnect 로 정한 시각까지는 새 WebSocket 연결을 거부한다 (RT-002 재연결 시험용).
+let rejectWsUntil = 0;
+
+const wss = new WebSocketServer({
+  server,
+  path: '/ws',
+  verifyClient: () => Date.now() >= rejectWsUntil,
+});
 
 wss.on('connection', (ws, req) => {
   console.log(`[ws] 연결됨 (${req.socket.remoteAddress}), 현재 ${wss.clients.size}개`);
@@ -145,6 +152,24 @@ app.post('/orders', (req, res) => {
   if (error) return res.status(400).json({ error });
 
   res.status(201).json(createOrder(items));
+});
+
+// POST /ws/disconnect?seconds=10 : 연결된 클라이언트를 모두 끊고, 그 시간 동안 새 연결을 거부한다.
+// REST와 자동 생성은 계속 동작하므로 "끊긴 동안 생긴 주문"을 만들 수 있다 (RT-002 시험용).
+app.post('/ws/disconnect', (req, res) => {
+  const seconds = req.query.seconds === undefined ? 10 : Number(req.query.seconds);
+  if (!Number.isFinite(seconds) || seconds < 0 || seconds > 300) {
+    return res.status(400).json({ error: 'seconds는 0~300 사이 숫자여야 합니다' });
+  }
+
+  rejectWsUntil = Date.now() + seconds * 1000;
+  let count = 0;
+  for (const client of wss.clients) {
+    client.terminate(); // 종료 인사 없이 끊는다 (네트워크가 갑자기 끊긴 상황)
+    count++;
+  }
+  console.log(`[ws] 클라이언트 ${count}개 강제 종료, ${seconds}초 동안 새 연결 거부`);
+  res.json({ disconnected: count, rejectSeconds: seconds });
 });
 
 // 본문 JSON이 깨졌을 때 HTML 대신 JSON으로 400을 돌려준다.

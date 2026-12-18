@@ -107,3 +107,15 @@
 - 왜 필요한가: 서버 JSON(`id`, `qty`, `price`)과 Model(`OrderNo`, `Quantity`, `UnitPrice`)은 이름과 타입이 다르다. JSON 모양 그대로의 DTO로 받은 뒤 `ToOrder`에서 바꾸면 Model이 서버 형식을 몰라도 된다. `Order.Status`는 private set이라 `new Order(status)` 생성자로 넘긴다. 서비스·ViewModel·창은 `App.OnStartup`에서 한 번에 만들어 연결한다(그래서 `StartupUri`를 지웠다).
 - 다른 방법: `Order`에 `[JsonProperty]`·`[JsonConstructor]`를 붙여 바로 역직렬화(클래스는 줄지만 Model이 Newtonsoft와 서버 형식에 묶인다). DI 컨테이너로 조립.
 - 오류가 나면 볼 곳: 주문이 안 들어오면 출력 창의 "건너뜀" 줄과 원문 JSON을 본다. 시각이 9시간 어긋나면 `DateTimeOffset.LocalDateTime` 변환을 본다. 앱을 실행했는데 창이 안 뜨면 `OnStartup`의 `Show()`를 본다.
+
+### [RT-002] 재시도 루프와 지수 백오프 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: `RunAsync`는 앱이 끝날 때까지 "연결 → 동기화 → 수신 → 끊김 → 대기"를 반복한다. 대기 시간은 실패할 때마다 두 배(1, 2, 4, 8, 16초)로 늘리고 30초에서 멈춘다. 서버가 오래 죽어 있을 때 요청을 퍼붓지 않기 위해서다. 한 번 연결에 성공하면 1초부터 다시 센다. `Task.Delay(delay, token)`에 토큰을 넘겨서 기다리는 중에 앱을 닫아도 바로 멈춘다. 상태는 기다리는 동안 "끊김", 시도하는 동안 "재연결 중"이다.
+- 다른 방법: Polly 같은 재시도 라이브러리. 고정 간격 재시도(구현은 쉽지만 서버가 오래 꺼져 있으면 요청이 계속 쌓인다). 대기 시간에 무작위 값(jitter)을 더해 여러 클라이언트가 동시에 몰리지 않게 하는 방법.
+- 오류가 나면 볼 곳: VS 출력 창의 `[socket] N초 후 다시 연결합니다` 줄. 간격이 안 늘어나면 `GetRetryDelay`와 `failures` 증가를, 앱을 닫아도 프로세스가 남으면 `Task.Delay`에 토큰을 넘겼는지 본다.
+
+### [RT-002] HttpClient로 누락 주문 동기화 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 끊긴 동안 서버가 보낸 `order.created`는 받을 수 없으므로, 다시 연결되면 `GET /orders?since=<마지막 주문 시각>`으로 가져온다. 첫 연결은 since 없이 전체를 받아 처음 목록으로 쓴다. 시각은 밀리초와 시간대까지 보내고(`yyyy-MM-dd'T'HH:mm:ss.fffzzz`), `+09:00`의 `+`가 URL에서 공백이 되지 않게 `Uri.EscapeDataString`으로 `%2B` 인코딩한다. 서버는 최신순으로 주므로 오래된 것부터 알려서 `Insert(0)` 뒤에도 최신순이 유지되게 한다. `HttpClient`는 하나를 계속 쓴다(요청마다 만들면 소켓이 쌓인다).
+- 다른 방법: 마지막 주문 id로 동기화(`afterId`). 동기화 중 들어온 소켓 메시지를 따로 모았다가 합치기(더 정확하지만 복잡하다).
+- 오류가 나면 볼 곳: 출력 창의 `[socket] 동기화: since=…, N건`. 0건인데 빠진 주문이 있으면 브라우저로 같은 URL을 열어 본다. 400이면 시각 형식, `TaskCanceledException`이면 5초 시간 초과다. 앱 종료 취소와 시간 초과는 둘 다 `OperationCanceledException`이라 `when (token.IsCancellationRequested)`로 구분한다.

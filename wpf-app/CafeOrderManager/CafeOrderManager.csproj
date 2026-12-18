@@ -85,6 +85,8 @@
     <Compile Include="Services\OrderMessageDto.cs" />
     <Compile Include="Services\IOrderSocketService.cs" />
     <Compile Include="Services\OrderSocketService.cs" />
+    <Compile Include="Services\IOrderApiClient.cs" />
+    <Compile Include="Services\OrderApiClient.cs" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Properties\AssemblyInfo.cs">
