@@ -12,3 +12,40 @@ README의 "문제 해결 사례"와 면접 답변의 재료가 된다. 직접 �
 ```
 
 ---
+
+### [HARNESS] "WPF 앱(.NET Framework)" 템플릿이 보이지 않음
+- 문제: 새 프로젝트를 만들 때 .NET Framework용 WPF 템플릿이 목록에 없었다.
+- 원인: VS Code(C# Dev Kit)의 "새 .NET 프로젝트 만들기"에서 찾고 있었다. 이 메뉴는 .NET 6/8(SDK 스타일) 템플릿만 보여 준다.
+- 해결: Visual Studio 2022에서 "WPF 앱(.NET Framework)" 템플릿으로 만들었다. 그래도 템플릿이 없을 때는 Visual Studio Installer에서 ".NET Framework 4.8 개발 도구"가 설치되어 있는지 확인한다.
+- 배운 점: VS Code와 Visual Studio는 다른 도구다. 이름이 비슷한 "WPF 애플리케이션" 템플릿은 .NET 8용이다.
+
+### [HARNESS] Node를 설치했는데 start-check에 "node 없음"으로 나옴
+- 문제: Node v24를 설치한 뒤에도 `scripts/start-check.sh`가 node를 찾지 못했다.
+- 원인: 설치 전에 열어 둔 터미널은 갱신되기 전의 PATH를 그대로 쓴다.
+- 해결: 터미널이나 VS Code를 다시 열었다.
+- 배운 점: 환경 변수는 프로세스가 시작될 때 복사된다. 도구를 설치한 뒤에는 셸을 새로 연다.
+- 재발(SERVER): VS Code 터미널에서 `npm install`이 "'npm' 용어가 … 인식되지 않습니다"로 실패했다. 같은 원인이다. VS Code를 완전히 닫았다 열거나, 그 터미널에서 `$env:Path += ";C:\Program Files\nodejs"`를 실행한다. Reload Window로는 PATH가 다시 읽히지 않는다.
+
+### [SERVER] 서버를 끈 뒤 다시 켜면 EADDRINUSE (4000 포트 사용 중)
+- 문제: `npm start`로 띄운 서버를 끄고 `npm run start:chaos`로 다시 켜자 `listen EADDRINUSE :::4000`으로 바로 종료됐다.
+- 원인: 서버를 강제 종료할 때 npm 프로세스만 끝나고, 그 아래에서 실행되던 `node index.js`가 혼자 남아 포트를 계속 잡고 있었다(Windows는 부모를 끝내도 자식이 같이 끝나지 않는다).
+- 해결: `Get-NetTCPConnection -LocalPort 4000 -State Listen`으로 포트를 잡은 프로세스 번호를 찾고, 명령줄이 `node index.js`인 것을 확인한 뒤 `Stop-Process -Id <번호>`로 껐다. 터미널에서 `Ctrl+C`로 끄면 보통 생기지 않는다.
+- 배운 점: EADDRINUSE는 코드 문제가 아니라 이미 누가 그 포트를 쓰고 있다는 뜻이다. 남은 프로세스부터 찾는다.
+
+### [ORD-001] 파일을 옮긴 뒤 VS에서 "'MainWindow.xaml'을(를) 여는 동안 '<MiscFiles>'에서 오류"
+- 문제: `MainWindow.xaml`을 `Views/`로 옮기자 Visual Studio가 0x80004005 오류를 냈다.
+- 원인: VS가 옮기기 전 경로의 탭을 계속 열고 있었고, 바뀐 `.csproj`를 아직 다시 읽지 않았다(`<MiscFiles>`는 프로젝트에 속하지 않은 파일이라는 뜻).
+- 해결: 그 탭을 닫고 솔루션을 닫았다가 다시 열었다. 그래도 안 되면 `wpf-app/.vs` 폴더를 지운다.
+- 배운 점: 바깥(Claude Code, git)에서 파일을 옮기거나 `.csproj`를 고친 뒤에는 VS에서 솔루션을 다시 연다.
+
+### [ORD-001] 빌드 오류 MSB3027 "CafeOrderManager.exe 파일이 다른 프로세스에서 사용 중"
+- 문제: `scripts/end-check.sh` 빌드가 exe를 복사하지 못하고 실패했다.
+- 원인: F5로 띄운 앱이 아직 실행 중이라 Windows가 `bin\Debug\CafeOrderManager.exe`를 잠그고 있었다. 컴파일 자체는 통과했다.
+- 해결: 앱 창을 닫고(또는 VS에서 Shift+F5) 다시 빌드했다.
+- 배운 점: 실행 중인 exe는 덮어쓸 수 없다. 빌드 오류 중 MSB3021/MSB3027은 코드 문제가 아니라 파일 잠금 문제다.
+
+### [ORD-001] VS Code C# Dev Kit "프로젝트 구성을 검색할 수 없습니다"
+- 문제: VS Code에서 C# 확장 오류 알림이 뜨고 언어 서버가 충돌했다.
+- 원인: C# Dev Kit은 SDK 스타일 `.csproj`를 기준으로 동작해서, .NET Framework 4.8의 예전 형식 `.csproj`를 읽지 못한다.
+- 해결: 역할을 나눴다. 편집·실행은 Visual Studio 2022, Claude Code·git은 VS Code에서 한다. 알림이 거슬리면 확장을 "사용 안 함(작업 영역)"으로 끈다. 빌드 확인은 `scripts/build.sh`(MSBuild)로 한다.
+- 배운 점: 편집기 오류 표시와 실제 빌드 결과는 다를 수 있다. 판단은 MSBuild 결과로 한다.

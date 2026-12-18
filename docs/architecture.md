@@ -4,8 +4,9 @@
 ```mermaid
 flowchart LR
   subgraph Server["server/ (Node 목업)"]
-    REST["REST API<br/>GET /orders"]
-    WS["WebSocket<br/>order.created"]
+    REST["REST API<br/>GET /orders(?since=)<br/>POST /orders"]
+    WS["WebSocket /ws<br/>order.created"]
+    REST -->|POST·자동 생성 시 전송| WS
   end
   subgraph WPF["wpf-app/ (C# WPF)"]
     V["View<br/>MainWindow.xaml"] -->|바인딩| VM["ViewModel<br/>MainViewModel"]
@@ -40,5 +41,22 @@ sequenceDiagram
   VM->>VM: 중복 확인 (RT-003)
   VM->>UI: Dispatcher.Invoke → Orders.Insert(0, order)
 ```
+
+- 조립: `App.OnStartup`에서 `OrderSocketService`(+ `OrderApiClient`), `MessageBoxDialogService` → `MainViewModel` → `MainWindow`를 만들고 `RunAsync`를 시작한다. 종료 시 `OnExit`에서 `CancellationToken`으로 멈춘다.
+- 서버 JSON은 `OrderMessageDto`로 받고 `OrderSocketService.ToOrder`에서 `Order`로 바꾼다. Model은 서버 형식을 모른다.
+- 수신 루프는 `ConfigureAwait(false)`로 백그라운드 스레드에서 돈다. 이벤트를 받은 ViewModel이 Dispatcher로 넘긴다.
+
+## 재연결과 동기화 흐름 (RT-002)
+```mermaid
+stateDiagram-v2
+  [*] --> Reconnecting: 앱 시작
+  Reconnecting --> Connected: 소켓 연결 + GET /orders(?since=) 성공
+  Reconnecting --> Disconnected: 연결·동기화 실패
+  Connected --> Disconnected: 끊김
+  Disconnected --> Reconnecting: 1, 2, 4, 8, 16, 30초 대기 후
+```
+- 첫 연결은 `GET /orders`(전체)로 처음 목록을 채우고, 재연결은 `since=<마지막 주문 시각>`으로 놓친 주문만 받는다. 동기화 주문도 `OrderReceived` 이벤트로 넘어가 같은 Dispatcher 경로를 탄다.
+- 마지막 주문 시각은 `OrderSocketService`가 기억한다(WebSocket 수신과 동기화 모두 `Publish`를 거친다).
+- 소켓을 먼저 연결하고 동기화한다. 동기화 중 생긴 주문은 소켓으로 들어오므로 빠지지 않는다(겹칠 수 있음 → RT-003).
 
 > 구현하면서 실제 구조가 바뀌면 이 문서를 같이 고친다.

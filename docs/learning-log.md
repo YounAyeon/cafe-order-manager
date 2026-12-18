@@ -12,7 +12,110 @@
 
 ---
 
-### [ORD-001] INotifyPropertyChanged (2026-12-18)
-- 왜 필요한가:
-- 다른 방법:
-- 오류가 나면 볼 곳:
+### [HARNESS] WPF 앱(.NET Framework) 프로젝트 구조 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: `.sln`(솔루션)은 여러 프로젝트를 묶는 상자이고, `.csproj`(프로젝트)는 실제로 빌드되는 단위다. 앱은 `App.xaml`의 `StartupUri="MainWindow.xaml"` 설정 때문에 MainWindow를 첫 창으로 연다. `MainWindow.xaml`(화면)과 `MainWindow.xaml.cs`(코드비하인드)는 partial 클래스 하나를 나눠 쓴 것이고, `InitializeComponent()`가 둘을 연결한다.
+- 다른 방법: .NET 8용 "WPF 애플리케이션" 템플릿(SDK 스타일 csproj, `dotnet new wpf`)으로도 만들 수 있다. 이번에는 매장 PC 환경을 고려해 고정 스택인 .NET Framework 4.8을 썼다. `StartupUri` 대신 `App.xaml.cs`의 `OnStartup`에서 창을 직접 만들어 띄우는 방법도 있다. 나중에 DI를 쓰면 이 방식이 필요하다.
+- 오류가 나면 볼 곳: `.csproj`의 `<TargetFrameworkVersion>`, `App.xaml`의 `StartupUri` 경로(창을 `Views/`로 옮기면 함께 고쳐야 함), 빌드 출력 창, `bash scripts/build.sh` 결과.
+
+### [ORD-001] INotifyPropertyChanged와 ViewModelBase (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 바인딩된 화면은 `PropertyChanged` 이벤트를 받아야 다시 그려진다. ViewModel마다 같은 코드를 반복하지 않도록 `ViewModelBase`에 `OnPropertyChanged`와 `SetProperty`를 모았다. `[CallerMemberName]`을 쓰면 속성 이름을 문자열로 직접 쓰지 않아도 되어 오타가 나지 않는다.
+- 다른 방법: CommunityToolkit.Mvvm의 `ObservableObject`와 `[ObservableProperty]`(소스 생성기)를 쓰는 방법이 있다. 이번에는 원리를 익히려고 직접 구현했다.
+- 오류가 나면 볼 곳: 값이 바뀌었는데 화면이 그대로라면 setter가 `SetProperty`를 거치는지 본다. VS 출력 창의 `System.Windows.Data Error`에서 바인딩 경로 오타를 찾는다. 바인딩은 필드가 아니라 public **속성**만 찾는다.
+
+### [ORD-001] ICommand와 RelayCommand (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 버튼 동작을 code-behind의 Click 핸들러 대신 ViewModel 메서드에 연결하려고 쓴다. `CanExecute`가 false면 버튼이 자동으로 비활성화된다.
+- 다른 방법: `CanExecuteChanged`를 `CommandManager.RequerySuggested`에 맡기지 않고 `RaiseCanExecuteChanged()`를 직접 부르는 방식이 있다. 언제 다시 확인할지는 더 명확하지만 호출을 빠뜨리기 쉽다.
+- 오류가 나면 볼 곳: 버튼이 계속 비활성이면 `canExecute` 조건을 본다. 눌러도 반응이 없으면 XAML의 `Command="{Binding ...}"` 이름을 확인한다.
+
+### [ORD-001] ObservableCollection과 DataTemplate (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: `ObservableCollection<T>`는 항목이 추가·삭제될 때 화면에 알려 준다. `List<T>`는 알리지 않아서, 나중에 RT-001로 주문이 들어와도 화면이 바뀌지 않는다. `DataTemplate`은 목록 한 줄을 어떻게 그릴지 정한다.
+- 다른 방법: 정렬과 필터를 `ICollectionView`(`CollectionViewSource`)에 맡길 수 있다. ORD-001 2단계 필터 작업에서 비교한다.
+- 오류가 나면 볼 곳: 순서가 틀리면 `MainViewModel`의 `OrderByDescending`을 본다. 목록이 비어 있으면 `DataContext`가 설정됐는지, `Orders`가 public get 속성인지 확인한다.
+
+### [ORD-001] IValueConverter와 디자인 타임 DataContext (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: enum `Pending`을 "대기"로 바꾸는 표시 문구는 화면의 관심사라 View의 Converter에 둔다. Model은 화면 문구를 몰라도 된다. `d:DataContext`(`d:DesignInstance`)를 쓰면 실행하지 않아도 XAML 디자이너에 가짜 데이터가 보인다. 실행할 때는 무시된다.
+- 다른 방법: Model이나 ViewModel에 `StatusText` 속성을 두는 방법, `DataTrigger`로 상태마다 문구를 지정하는 방법이 있다.
+- 오류가 나면 볼 곳: Converter를 못 찾으면 `Window.Resources`의 `x:Key`와 `xmlns:conv` namespace를 본다. 디자이너에서는 보이는데 실행하면 안 보이면 code-behind의 `DataContext = new MainViewModel()`을 확인한다.
+
+### [ORD-001] ICollectionView로 필터하기 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 원본 `Orders`는 그대로 두고 "보이는 방식"만 바꾼다. `Filter` 조건을 바꾼 뒤 `Refresh()`를 부르면 목록이 다시 걸러진다. 나중에 RT-001로 `Orders`에 주문이 추가돼도 필터가 자동으로 적용된다.
+- 다른 방법: 필터 결과를 담는 `ObservableCollection`을 하나 더 두고, 필터가 바뀔 때마다 Clear 후 다시 Add한다. 동작은 직관적이지만 원본과 결과를 항상 같이 갱신해야 해서 실시간 수신 때 누락되기 쉽다.
+- 오류가 나면 볼 곳: 필터를 눌러도 그대로면 `ApplyFilter`의 `Refresh()`와 ListBox가 `OrdersView`를 바인딩하는지 본다. 정렬은 처음 데이터를 넣을 때만 적용했으므로, 새 주문은 `Insert(0, ...)`로 넣거나 `SortDescriptions`를 추가해야 최신순이 유지된다(RT-001).
+
+### [ORD-001] Command + CommandParameter와 SelectedItem 바인딩 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 필터 버튼 4개를 `FilterCommand` 하나에 연결하고, 어떤 버튼인지는 `CommandParameter`(`{x:Static models:OrderStatus.Pending}`, 전체는 null)로 구분한다. `ListBox SelectedItem="{Binding SelectedOrder}"`는 선택을 ViewModel로 보내고, 상세 영역의 `DataContext="{Binding SelectedOrder}"` 덕분에 안쪽 바인딩을 `{Binding OrderNo}`처럼 짧게 쓸 수 있다.
+- 다른 방법: 버튼마다 Command를 따로 만들 수 있다(중복이 생긴다). 필터를 `ComboBox`로 만들 수 있다(화면설계서와 모양이 다르다). 상세 영역을 `UserControl`로 분리할 수 있다.
+- 오류가 나면 볼 곳: `InvalidCastException`이면 `CommandParameter`가 enum이 아니라 문자열로 넘어온 것이니 `x:Static`을 확인한다. 앱이 시작하자마자 첫 주문이 선택되면 `IsSynchronizedWithCurrentItem="False"`를 본다. 금액에 쉼표가 없으면 `StringFormat=N0`을 본다.
+
+### [ORD-002] Model의 변경 알림과 상태 전이 규칙 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 목록과 상세가 같은 `Order` 객체를 바인딩하므로, `Order`가 `INotifyPropertyChanged`로 `Status` 변경을 알리면 두 곳이 함께 갱신된다. 전이 규칙(대기→접수→완료)은 `Order.CanChangeTo`/`ChangeStatus`에 두고 `Status` setter를 private으로 막았다. 버튼이든 나중의 실시간 수신이든 어떤 경로로도 순서를 건너뛸 수 없다.
+- 다른 방법: `Order`를 감싸는 `OrderViewModel`이 알림을 보내게 하면 Model은 더 순수해지지만 클래스가 늘고 목록 타입이 바뀐다. 규칙을 ViewModel에만 두면 코드는 짧지만 다른 경로에서 규칙이 빠질 수 있다.
+- 오류가 나면 볼 곳: 상태 글자가 안 바뀌면 `Status` setter의 `OnPropertyChanged()`를 본다. `InvalidOperationException`이 나면 메시지의 주문번호·상태로 어떤 호출이 규칙을 어겼는지 찾는다. 서버 JSON을 읽을 때(RT-001) 상태가 늘 대기로 나오면 private setter 때문이니 `[JsonConstructor]` 등으로 처리한다.
+
+### [ORD-002] CanExecute와 버튼 활성화 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 버튼을 `Command`에 바인딩하면 WPF가 `CanExecute` 결과대로 버튼을 활성/비활성으로 바꾼다. 화면 코드에서 `IsEnabled`를 직접 다룰 필요가 없다. 상태를 바꾼 직후에는 `CommandManager.InvalidateRequerySuggested()`로 다시 계산을 요청해, 클릭이나 포커스 이동 없이도 버튼 상태가 바로 바뀌게 했다.
+- 다른 방법: `RelayCommand`에 `RaiseCanExecuteChanged()`를 두고 필요한 때 직접 부르는 방식. 다시 계산하는 시점이 명확하지만 부르는 곳을 빠뜨리기 쉽다.
+- 오류가 나면 볼 곳: 버튼이 늘 비활성이면 출력 창의 바인딩 오류를 본다. 버튼이 상세 영역(`DataContext=SelectedOrder`) 안에 있으면 `AcceptCommand`를 `Order`에서 찾게 되므로 위치를 확인한다.
+
+### [ORD-003] IDialogService와 생성자 주입 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: `MessageBox`는 화면 기술이라 ViewModel이 직접 부르면 레이어 규칙에 어긋나고, 테스트 중에 창이 떠서 멈춘다. ViewModel은 `IDialogService.Confirm`만 알고, 실제 구현(`MessageBoxDialogService`)은 View 쪽에서 생성자로 넘긴다. 테스트에서는 항상 예/아니오를 돌려주는 가짜 구현을 넘기면 된다.
+- 다른 방법: ViewModel이 이벤트를 내보내고 View가 받아서 대화상자를 띄우는 방식, MVVM 라이브러리의 Messenger, DI 컨테이너(Microsoft.Extensions.DependencyInjection)로 조립하는 방식. 조립 위치를 `App.xaml.cs`의 `OnStartup`으로 옮기는 것도 가능하다(서비스가 늘어나면 고려).
+- 오류가 나면 볼 곳: [취소]를 눌러도 창이 안 뜨면 code-behind가 `MessageBoxDialogService`를 넘기는지 본다(디자이너용 빈 생성자는 항상 아니오). 디자이너 미리보기가 안 나오면 매개변수 없는 생성자가 있는지 본다.
+
+### [ORD-003] 상태 전이를 허용 목록으로 관리하기 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: `CanChangeTo`는 허용되는 변경만 나열하고 나머지는 모두 false다. 그래서 `Canceled`를 추가할 때 "취소된 주문은 다른 상태로 못 간다"를 따로 쓰지 않아도 자동으로 막혔다.
+- 다른 방법: 금지되는 변경을 나열하는 방식은 상태가 늘 때마다 빠뜨리기 쉽다. 상태가 더 많아지면 `Dictionary<OrderStatus, OrderStatus[]>` 같은 전이 표로 데이터화한다.
+- 오류가 나면 볼 곳: 버튼이 예상과 다르게 켜지면 `Order.CanChangeTo`의 switch 조건을 본다. 목록에 영어 상태명이 보이면 Converter의 `case`가 빠졌다.
+
+### [SERVER] Express와 ws를 한 포트에서 같이 쓰기 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: `http.createServer(app)`로 만든 서버 하나를 Express(REST)와 `WebSocketServer({ server, path: '/ws' })`가 함께 쓴다. 클라이언트는 4000 포트 하나만 알면 `GET /orders`와 `ws://localhost:4000/ws`를 모두 쓸 수 있다. `POST /orders`나 자동 생성으로 주문을 만들면 `wss.clients`를 돌며 연결된 모든 클라이언트에 `order.created`를 보낸다(브로드캐스트).
+- 다른 방법: REST와 WebSocket을 다른 포트로 띄울 수 있다(설정이 두 개가 된다). Socket.IO를 쓰면 재연결·방(room)이 내장돼 있지만, WPF 쪽 `ClientWebSocket`은 일반 WebSocket이라 Socket.IO 프로토콜과 맞지 않는다. 데이터는 DB 대신 메모리 배열에 두었다(범위 밖, 서버를 끄면 사라진다).
+- 오류가 나면 볼 곳: 서버 콘솔의 `[ws] 연결됨`, `[order] #… 생성, N개 클라이언트에 전송`. N이 0이면 클라이언트가 연결되지 않은 것이다. `EADDRINUSE`면 남은 서버 프로세스를 찾는다(troubleshooting).
+
+### [SERVER] since 동기화와 chaos 모드 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: `GET /orders?since=<마지막 주문 시각>`은 연결이 끊긴 동안 놓친 주문만 돌려준다(RT-002). chaos 모드는 같은 주문을 두 번 보내거나(30%) 중간에서 잘린 JSON을 보내서(20%) RT-003·RT-004의 예외 처리를 실제로 시험할 수 있게 한다. 처음 데이터 시각은 고정값이 아니라 "서버 시작 기준 몇 분 전"이다. 고정값이면 그보다 이른 시간에 켰을 때 새 주문이 더 과거가 되어 최신순과 since가 어긋난다.
+- 다른 방법: since 대신 마지막 주문 id(`?afterId=1024`)로 동기화할 수 있다. 시각 비교보다 단순하지만 명세(RT-002)가 시각 기준이다. chaos를 확률 대신 "N번째마다"로 정하면 결과가 매번 같아 테스트가 쉽다.
+- 오류가 나면 볼 곳: since 결과가 비어 있으면 `+09:00`의 `+`가 URL에서 공백으로 바뀌었는지 본다. 클라이언트는 `%2B`로 인코딩하고(C#은 `Uri.EscapeDataString`), 서버는 공백을 `+`로 되돌린다. 시각을 읽지 못하면 400이 온다.
+
+### [RT-001] async/await와 ClientWebSocket 수신 루프 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: `ReceiveAsync`는 메시지가 올 때까지 기다린다. `await`로 기다리면 그동안 스레드를 붙잡지 않아서 UI가 멈추지 않는다. 메시지는 여러 조각으로 올 수 있으므로 `EndOfMessage`까지 모은 뒤 UTF-8로 바꾼다. 앱을 닫을 때는 `CancellationToken`을 취소해 루프를 멈춘다. `App.OnStartup`은 `RunAsync`를 await하지 않고 시작만 한다(창 띄우기가 연결을 기다리지 않게).
+- 다른 방법: `Task.Run` 안에서 동기 방식으로 받는 방법(스레드 하나를 계속 점유한다). Socket.IO 같은 라이브러리(재연결 등이 내장, 대신 서버와 프로토콜을 맞춰야 한다).
+- 오류가 나면 볼 곳: VS 출력 창(디버그)의 `[socket]` 줄. "연결 실패"면 서버가 켜져 있는지와 `App.xaml.cs`의 `ServerUrl`을 본다. 상단이 계속 "끊김"이면 서버를 먼저 켜고 앱을 다시 실행한다(재연결은 RT-002).
+
+### [RT-001] 백그라운드 스레드와 Dispatcher (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: `ConfigureAwait(false)` 때문에 수신 루프와 이벤트는 스레드풀(백그라운드)에서 실행된다. WPF에서 화면에 바인딩된 컬렉션·속성은 그것을 만든 UI 스레드만 바꿀 수 있어서, ViewModel은 `Application.Current.Dispatcher.Invoke(() => Orders.Insert(0, order))`로 UI 스레드에 일을 맡긴다(규칙 3). 앱이 이미 종료돼 `Application.Current`가 null이면 아무것도 하지 않는다.
+- 다른 방법: 서비스가 `SynchronizationContext`를 저장해 UI 스레드로 `Post`하는 방법(ViewModel은 단순해지지만 서비스가 UI를 알게 된다). `BindingOperations.EnableCollectionSynchronization`으로 다른 스레드 변경을 허용하는 방법.
+- 오류가 나면 볼 곳: `NotSupportedException`("이 형식의 CollectionView는 … 다른 스레드에서 변경을 지원하지 않습니다")이면 Dispatcher를 거치지 않은 경로가 있다. `Orders`를 바꾸는 곳을 모두 찾는다.
+
+### [RT-001] DTO로 JSON 받기와 OnStartup 조립 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 서버 JSON(`id`, `qty`, `price`)과 Model(`OrderNo`, `Quantity`, `UnitPrice`)은 이름과 타입이 다르다. JSON 모양 그대로의 DTO로 받은 뒤 `ToOrder`에서 바꾸면 Model이 서버 형식을 몰라도 된다. `Order.Status`는 private set이라 `new Order(status)` 생성자로 넘긴다. 서비스·ViewModel·창은 `App.OnStartup`에서 한 번에 만들어 연결한다(그래서 `StartupUri`를 지웠다).
+- 다른 방법: `Order`에 `[JsonProperty]`·`[JsonConstructor]`를 붙여 바로 역직렬화(클래스는 줄지만 Model이 Newtonsoft와 서버 형식에 묶인다). DI 컨테이너로 조립.
+- 오류가 나면 볼 곳: 주문이 안 들어오면 출력 창의 "건너뜀" 줄과 원문 JSON을 본다. 시각이 9시간 어긋나면 `DateTimeOffset.LocalDateTime` 변환을 본다. 앱을 실행했는데 창이 안 뜨면 `OnStartup`의 `Show()`를 본다.
+
+### [RT-002] 재시도 루프와 지수 백오프 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: `RunAsync`는 앱이 끝날 때까지 "연결 → 동기화 → 수신 → 끊김 → 대기"를 반복한다. 대기 시간은 실패할 때마다 두 배(1, 2, 4, 8, 16초)로 늘리고 30초에서 멈춘다. 서버가 오래 죽어 있을 때 요청을 퍼붓지 않기 위해서다. 한 번 연결에 성공하면 1초부터 다시 센다. `Task.Delay(delay, token)`에 토큰을 넘겨서 기다리는 중에 앱을 닫아도 바로 멈춘다. 상태는 기다리는 동안 "끊김", 시도하는 동안 "재연결 중"이다.
+- 다른 방법: Polly 같은 재시도 라이브러리. 고정 간격 재시도(구현은 쉽지만 서버가 오래 꺼져 있으면 요청이 계속 쌓인다). 대기 시간에 무작위 값(jitter)을 더해 여러 클라이언트가 동시에 몰리지 않게 하는 방법.
+- 오류가 나면 볼 곳: VS 출력 창의 `[socket] N초 후 다시 연결합니다` 줄. 간격이 안 늘어나면 `GetRetryDelay`와 `failures` 증가를, 앱을 닫아도 프로세스가 남으면 `Task.Delay`에 토큰을 넘겼는지 본다.
+
+### [RT-002] HttpClient로 누락 주문 동기화 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 끊긴 동안 서버가 보낸 `order.created`는 받을 수 없으므로, 다시 연결되면 `GET /orders?since=<마지막 주문 시각>`으로 가져온다. 첫 연결은 since 없이 전체를 받아 처음 목록으로 쓴다. 시각은 밀리초와 시간대까지 보내고(`yyyy-MM-dd'T'HH:mm:ss.fffzzz`), `+09:00`의 `+`가 URL에서 공백이 되지 않게 `Uri.EscapeDataString`으로 `%2B` 인코딩한다. 서버는 최신순으로 주므로 오래된 것부터 알려서 `Insert(0)` 뒤에도 최신순이 유지되게 한다. `HttpClient`는 하나를 계속 쓴다(요청마다 만들면 소켓이 쌓인다).
+- 다른 방법: 마지막 주문 id로 동기화(`afterId`). 동기화 중 들어온 소켓 메시지를 따로 모았다가 합치기(더 정확하지만 복잡하다).
+- 오류가 나면 볼 곳: 출력 창의 `[socket] 동기화: since=…, N건`. 0건인데 빠진 주문이 있으면 브라우저로 같은 URL을 열어 본다. 400이면 시각 형식, `TaskCanceledException`이면 5초 시간 초과다. 앱 종료 취소와 시간 초과는 둘 다 `OperationCanceledException`이라 `when (token.IsCancellationRequested)`로 구분한다.

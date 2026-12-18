@@ -3,11 +3,12 @@
 ## 폴더
 ```
 wpf-app/CafeOrderManager/
-├── Models/        Order.cs, OrderItem.cs, OrderStatus.cs
+├── Models/        Order.cs, OrderItem.cs, OrderStatus.cs, ConnectionState.cs
 ├── ViewModels/    ViewModelBase.cs, RelayCommand.cs, MainViewModel.cs
 ├── Views/         MainWindow.xaml
-├── Services/      IOrderSocketService.cs, OrderSocketService.cs, ReceiptService.cs, IDialogService.cs
-└── App.xaml
+│   └── Converters/  OrderStatusToTextConverter.cs (화면 표시용 값 변환)
+├── Services/      IOrderSocketService.cs, OrderSocketService.cs, OrderMessageDto.cs(서버 JSON 모양), IOrderApiClient.cs, OrderApiClient.cs(REST), ReceiptService.cs, IDialogService.cs, MessageBoxDialogService.cs
+└── App.xaml       App.xaml.cs의 OnStartup에서 서비스 → ViewModel → 창을 조립한다 (StartupUri 없음)
 ```
 
 ## 네이밍
