@@ -53,3 +53,15 @@
 - 왜 필요한가: 필터 버튼 4개를 `FilterCommand` 하나에 연결하고, 어떤 버튼인지는 `CommandParameter`(`{x:Static models:OrderStatus.Pending}`, 전체는 null)로 구분한다. `ListBox SelectedItem="{Binding SelectedOrder}"`는 선택을 ViewModel로 보내고, 상세 영역의 `DataContext="{Binding SelectedOrder}"` 덕분에 안쪽 바인딩을 `{Binding OrderNo}`처럼 짧게 쓸 수 있다.
 - 다른 방법: 버튼마다 Command를 따로 만들 수 있다(중복이 생긴다). 필터를 `ComboBox`로 만들 수 있다(화면설계서와 모양이 다르다). 상세 영역을 `UserControl`로 분리할 수 있다.
 - 오류가 나면 볼 곳: `InvalidCastException`이면 `CommandParameter`가 enum이 아니라 문자열로 넘어온 것이니 `x:Static`을 확인한다. 앱이 시작하자마자 첫 주문이 선택되면 `IsSynchronizedWithCurrentItem="False"`를 본다. 금액에 쉼표가 없으면 `StringFormat=N0`을 본다.
+
+### [ORD-002] Model의 변경 알림과 상태 전이 규칙 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 목록과 상세가 같은 `Order` 객체를 바인딩하므로, `Order`가 `INotifyPropertyChanged`로 `Status` 변경을 알리면 두 곳이 함께 갱신된다. 전이 규칙(대기→접수→완료)은 `Order.CanChangeTo`/`ChangeStatus`에 두고 `Status` setter를 private으로 막았다. 버튼이든 나중의 실시간 수신이든 어떤 경로로도 순서를 건너뛸 수 없다.
+- 다른 방법: `Order`를 감싸는 `OrderViewModel`이 알림을 보내게 하면 Model은 더 순수해지지만 클래스가 늘고 목록 타입이 바뀐다. 규칙을 ViewModel에만 두면 코드는 짧지만 다른 경로에서 규칙이 빠질 수 있다.
+- 오류가 나면 볼 곳: 상태 글자가 안 바뀌면 `Status` setter의 `OnPropertyChanged()`를 본다. `InvalidOperationException`이 나면 메시지의 주문번호·상태로 어떤 호출이 규칙을 어겼는지 찾는다. 서버 JSON을 읽을 때(RT-001) 상태가 늘 대기로 나오면 private setter 때문이니 `[JsonConstructor]` 등으로 처리한다.
+
+### [ORD-002] CanExecute와 버튼 활성화 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 버튼을 `Command`에 바인딩하면 WPF가 `CanExecute` 결과대로 버튼을 활성/비활성으로 바꾼다. 화면 코드에서 `IsEnabled`를 직접 다룰 필요가 없다. 상태를 바꾼 직후에는 `CommandManager.InvalidateRequerySuggested()`로 다시 계산을 요청해, 클릭이나 포커스 이동 없이도 버튼 상태가 바로 바뀌게 했다.
+- 다른 방법: `RelayCommand`에 `RaiseCanExecuteChanged()`를 두고 필요한 때 직접 부르는 방식. 다시 계산하는 시점이 명확하지만 부르는 곳을 빠뜨리기 쉽다.
+- 오류가 나면 볼 곳: 버튼이 늘 비활성이면 출력 창의 바인딩 오류를 본다. 버튼이 상세 영역(`DataContext=SelectedOrder`) 안에 있으면 `AcceptCommand`를 `Order`에서 찾게 되므로 위치를 확인한다.
