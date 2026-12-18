@@ -13,7 +13,7 @@
 - 기능 ID가 없는 작업은 `[HARNESS]`, `[DOCS]`를 쓴다.
 
 ## AI 사용 표기
-AI가 함께 작성한 커밋의 `Co-Authored-By` 줄은 지우지 않는다. AI 활용은 숨기지 않는다.
+커밋 트레일러(`Co-Authored-By`)는 붙이지 않고, AI 활용은 README에 밝힌다.
 
 ## PR
 - `.github/pull_request_template.md` 형식을 따른다.
