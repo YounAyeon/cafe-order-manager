@@ -94,16 +94,23 @@ WPF 앱의 무엇을, 어떤 순서로, 왜 옮겼는지는 [이관 분석 문�
 ## 실행 방법
 필요: Windows(WPF), Visual Studio(.NET Framework 4.8), Node.js 20 이상
 
-```bash
-# 1. 목업 서버 (포트 4000)
-cd server && npm install && npm start        # 장애 주입: npm run start:chaos
+명령은 한 줄씩 실행합니다(Windows PowerShell 5.1은 `&&`를 지원하지 않음). 저장소 루트에서 시작합니다.
+
+1. 목업 서버 (포트 4000). 장애 주입 모드는 `npm start` 대신 `npm run start:chaos`
+```
+cd server
+npm install
+npm start
 ```
 2. WPF 앱: Visual Studio에서 `wpf-app/wpf-app.sln`을 열고 F5
-
-```bash
-# 3. 이관 앱: RN 화면을 export한 뒤 Electron 실행
-cd mobile && npm install && npm run export:web
-cd ../electron && npm install && npm start
+3. 이관 앱: 새 터미널에서 RN 화면을 export한 뒤 Electron 실행
+```
+cd mobile
+npm install
+npm run export:web
+cd ../electron
+npm install
+npm start
 ```
 - 서버를 먼저 켭니다. 이관 앱은 자동 재연결이 없습니다.
 - 영수증: WPF는 [영수증 생성], 이관 앱은 접수·완료 주문의 [영수증] 버튼. 파일은 각각 `wpf-app/CafeOrderManager/bin/Debug/output/`, `electron/output/`에 생깁니다. 같은 주문의 두 파일은 `fc.exe /b <파일1> <파일2>`로 비교할 수 있습니다.

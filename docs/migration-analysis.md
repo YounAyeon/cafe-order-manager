@@ -12,7 +12,7 @@ WPF 주문접수 앱(`wpf-app/`)의 주문 목록 화면을 Electron + React Nat
 | RT-001 WebSocket 주문 수신 | 함 | `main.ts` `connectOrderSocket()`(Node 기본 `WebSocket`) → `webContents.send('orders:created')` → `preload.ts` `onOrderCreated` → `useOrders`가 목록 맨 위에 추가 (MIG-005) | 연결 상태 표시(연결됨·재연결 중·끊김)는 옮기지 않았다. 재연결이 없어 상태가 사실상 연결됨/끊김뿐이라 화면에 둘 가치가 작다 |
 | RT-002 재연결과 누락 주문 동기화 | 일부 | 앱 시작 때 GET 한 번(`useOrders`, 구독 먼저 → GET) | 자동 재연결(1·2·4·8·16·30초)과 `since=` 동기화는 옮기지 않았다(MIG-005 명세 밖). 서버가 끊기면 신규 앱은 다시 실행해야 하고, 재실행 시 전체 GET으로 목록이 맞춰진다. 옮긴다면 메인 프로세스에 백오프 루프와 마지막 주문 시각을 두고, 연결 상태를 IPC 이벤트로 화면에 보낸다(WPF `OrderSocketService`와 같은 자리) |
 | RT-003 중복 주문 방지 | 함 | `useOrders.ts`의 `knownIds`(ref, ID 집합) — 소켓 주문과 GET 결과 모두 거름 | 없음 |
-| RT-004 잘못된 메시지 처리 | 함 | `electron/src/orderMessage.ts` `parseOrderMessage` / `validateOrder`(WPF `OrderDto.Validate`와 같은 규칙), `main.ts` 메시지 단위 안전망 `try/catch` | 없음. 연결 단위 안전망(재연결 루프 유지)은 재연결이 없어 해당 없음 |
+| RT-004 잘못된 메시지 처리 | 함 | `electron/src/orderMessage.ts` `parseOrderMessage` / `validateOrder`(WPF `OrderDto.Validate`와 같은 규칙), `main.ts` 메시지 단위 안전망 `try/catch`. `GET /orders` 응답도 `getOrders()`에서 같은 함수로 검증해 잘못된 주문만 건너뜀(WPF `OrderApiClient`와 같음, v0.6) | 없음. 연결 단위 안전망(재연결 루프 유지)은 재연결이 없어 해당 없음 |
 | PRT-001 영수증 ESC/POS 데이터 생성 | 함 | `electron/src/receipt.ts` `buildReceipt` / `saveReceipt`, 명령 바이트 `electron/src/escPos.ts` → `main.ts` `ipcMain.handle('receipt:save')`(렌더러 입력 재검증, 접수·완료만) → `preload.ts` `saveReceipt` → `OrderList.tsx` [영수증] 버튼. 저장 `electron/output/receipt-<번호>.bin` (MIG-007) | 없음. 같은 주문으로 WPF와 바이트 단위로 같음을 `fc /b`로 확인(#1022·#1023 화면 버튼, #1024 메뉴 2개·합계 14,500) |
 | PRT-002 한글 인코딩(CP949) | 함 | `receipt.ts` — `iconv-lite`로 CP949 인코딩(Node 기본 `TextEncoder`는 UTF-8만 지원), 오른쪽 정렬 폭은 CP949 바이트 수 | 없음. 확인하지 않은 차이: CP949에 없는 글자의 대체 문자, 소수 금액 반올림(서버 가격은 정수) |
 
