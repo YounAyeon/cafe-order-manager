@@ -1,7 +1,7 @@
 {
-  // MIG-003: src/*.ts → dist/*.js
-  // main·preload는 Node(Electron) 쪽 commonjs, renderer는 <script>로 읽는 브라우저 스크립트다.
-  // renderer가 import 없이 타입을 쓰도록 공유 타입은 src/types.d.ts에 전역으로 선언한다.
+  // MIG-003: src/*.ts → dist/*.js. main·preload는 Node(Electron) 쪽 commonjs.
+  // 화면(렌더러)은 MIG-004부터 mobile/의 React Native(Expo web) 앱이다.
+  // 공유 타입 src/types.d.ts는 전역 선언이라 mobile/tsconfig.json도 include해서 같이 쓴다.
   "compilerOptions": {
     "strict": true,
     "target": "ES2022",

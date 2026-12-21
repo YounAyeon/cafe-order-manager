@@ -1,5 +1,6 @@
-// 메인·preload·렌더러가 함께 쓰는 타입 (MIG-003).
-// import/export가 없는 선언 파일이라 전역으로 보인다. 렌더러(<script>)가 import 없이 쓰기 위해서다.
+// 메인·preload·RN 화면(mobile/)이 함께 쓰는 타입 (MIG-003, MIG-004).
+// import/export가 없는 선언 파일이라 전역으로 보인다. mobile/tsconfig.json이 이 파일을 include한다.
+// IPC 양쪽(Electron과 RN 화면)이 같은 원본을 보므로 모양이 어긋나면 어느 한쪽에서 컴파일 오류가 난다.
 // 서버 응답(GET /orders, WebSocket order.created)의 모양과 같다. WPF의 Models/Order.cs에 해당.
 
 /** 서버의 상태 이름. WPF OrderStatus enum과 같은 값. */
