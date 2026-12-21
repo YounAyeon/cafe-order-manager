@@ -6,8 +6,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, ipcMain } from 'electron';
+import { parseOrderMessage } from './orderMessage';
 
 const API_BASE_URL = 'http://localhost:4000';
+const WS_URL = 'ws://localhost:4000/ws';
 const REQUEST_TIMEOUT_MS = 5000;
 
 // 렌더러의 window.orderApi.getOrders() → preload의 ipcRenderer.invoke('orders:get') → 여기.
@@ -76,12 +78,45 @@ app.whenReady().then(() => {
   });
 
   createWindow();
+  connectOrderSocket();
 
   // macOS: 창을 모두 닫아도 앱은 남아 있다가 Dock 아이콘을 누르면 창을 다시 만든다.
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
+
+// 실시간 주문 수신 (MIG-005). WPF의 OrderSocketService에 해당한다.
+// 메인 프로세스가 서버에 연결하고, 검증을 통과한 주문만 IPC('orders:created')로 화면에 보낸다.
+// 메시지 하나가 잘못되어도 그 메시지만 건너뛰고 연결은 유지한다.
+// 재연결은 MIG-005 범위 밖이다(WPF RT-002와의 차이, MIG-006 문서에 기록). 끊기면 앱을 다시 실행한다.
+function connectOrderSocket(): void {
+  // Electron의 Node(24)에 들어 있는 기본 WebSocket을 쓴다(별도 패키지 없음).
+  const socket = new WebSocket(WS_URL);
+
+  socket.addEventListener('open', () => console.log(`[socket] 연결됨: ${WS_URL}`));
+
+  socket.addEventListener('message', (event: MessageEvent) => {
+    try {
+      const text = typeof event.data === 'string' ? event.data : String(event.data);
+      const result = parseOrderMessage(text);
+      if (!result.ok) {
+        console.warn(`[socket] 메시지를 건너뜀: ${result.reason}`);
+        return;
+      }
+      // 열린 창 모두에 보낸다(지금은 창 하나).
+      for (const win of BrowserWindow.getAllWindows()) {
+        win.webContents.send('orders:created', result.order);
+      }
+    } catch (err) {
+      // 안전망: 예상하지 못한 오류도 이 메시지만 버리고 수신은 계속한다(WPF HandleMessage와 같은 자리).
+      console.error('[socket] 메시지 처리 중 예상하지 못한 오류:', err);
+    }
+  });
+
+  socket.addEventListener('error', () => console.error(`[socket] 연결 오류: ${WS_URL} (서버가 꺼져 있는지 확인)`));
+  socket.addEventListener('close', (event: CloseEvent) => console.warn(`[socket] 연결 끊김 (code ${event.code}). 재연결하지 않습니다.`));
+}
 
 // Windows·Linux: 마지막 창을 닫으면 앱을 끝낸다.
 app.on('window-all-closed', () => {
