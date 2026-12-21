@@ -23,6 +23,11 @@ interface Order {
 /** preload가 contextBridge로 렌더러에 공개하는 API */
 interface OrderApi {
   getOrders(): Promise<Order[]>;
+  /**
+   * 서버가 보낸 새 주문(검증 통과분)을 받을 때마다 callback을 부른다 (MIG-005).
+   * 돌려주는 함수를 부르면 구독을 끊는다(React useEffect 정리 함수에서 사용).
+   */
+  onOrderCreated(callback: (order: Order) => void): () => void;
 }
 
 interface Window {

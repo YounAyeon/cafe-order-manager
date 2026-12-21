@@ -89,7 +89,7 @@ stateDiagram-v2
 - 조회를 메인 프로세스에서 하는 이유: 렌더러는 `file://` 출처라 `http://localhost:4000`으로 직접 `fetch`하면 CORS에 막힌다(서버에 CORS 헤더 없음, 서버는 바꾸지 않음). Node `fetch`에는 CORS가 없다.
 - preload는 `contextBridge`로 `getOrders` 하나만 공개한다(`ipcRenderer` 전체를 넘기지 않음).
 - 렌더러: `createdAt` 내림차순 정렬, 대표 메뉴 "X 외 N", 상태 한글(WPF와 같은 규칙). 서버 문자열은 `textContent`로만 넣는다. 0건이면 "들어온 주문이 없습니다", 조회 실패면 빨간 오류 문구(앱은 계속 실행).
-- 화면은 앱 시작 때 한 번만 조회한다. 새 주문 반영은 MIG-005(WebSocket, 렌더러에서 직접 연결: WebSocket에는 CORS가 적용되지 않음).
+- 화면은 앱 시작 때 한 번만 조회한다. 새 주문 반영은 MIG-005(아래 "실시간 수신" 참고).
 
 ## Electron TypeScript (MIG-003)
 - 소스는 `electron/src/*.ts`, `tsc`(strict)가 `electron/dist/*.js`로 컴파일한다. `npm start` = `tsc && electron .`, `package.json`의 `main`은 `dist/main.js`. `dist/`는 git 제외.
@@ -103,4 +103,11 @@ stateDiagram-v2
 - CSP: `mobile/public/index.html`(Expo HTML 템플릿)의 메타 태그. `script-src 'self'`, `style-src 'self' 'unsafe-inline'`(react-native-web의 런타임 `<style>` 주입과 리셋 스타일), `connect-src ws://localhost:4000`(MIG-005). 개발 모드의 Expo hot reload(`ws://localhost:8081`)는 막혀 있어 Ctrl+R로 새로고침한다(사람 결정: 배포용 CSP를 넓히지 않음).
 - 데이터: `window.orderApi.getOrders()`(IPC). 공유 타입은 `mobile/tsconfig.json`이 `../electron/src/types.d.ts`를 include해서 Electron과 같은 원본을 쓴다.
 - 화면 코드: `src/orderFormat.ts`(정렬·대표 메뉴·한글 상태, 순수 함수), `src/OrderList.tsx`(상태 `loading | loaded | error` 유니온, `FlatList`).
+
+## 실시간 수신 (MIG-005)
+- 흐름: 서버 `ws://localhost:4000/ws` → `main.ts` `connectOrderSocket()`(Node 기본 `WebSocket`) → `orderMessage.ts` `parseOrderMessage`(JSON 파싱 + 필드 검증, WPF `OrderDto.Validate`와 같은 규칙) → 통과한 주문만 `webContents.send('orders:created')` → `preload.ts` `onOrderCreated(callback)`(해제 함수 반환) → `mobile/src/useOrders.ts`.
+- 연결 위치를 메인 프로세스로 둔 이유: 외부 통신은 메인이 맡는다는 MIG-002 구조와 일관되고, WPF에서 `OrderSocketService`가 Service 계층에 있는 것과 같은 자리다.
+- `useOrders`: 구독을 먼저 걸고 GET으로 목록을 받는다(그 사이 주문을 놓치지 않음, RT-002와 같은 이유). `knownIds`(ref, ID 집합)로 중복을 거르고(RT-003), 새 주문은 맨 위에 넣는다. 언마운트 때 구독 해제.
+- 잘못된 메시지는 메인 터미널에 `[socket] 메시지를 건너뜀: (사유)`, 중복은 렌더러 콘솔에 `[order] 중복 주문 #N 무시`.
+- 재연결은 없다(명세 밖). 서버가 끊기면 앱을 다시 실행해야 한다. WPF(RT-001)와 다른 점.
 > 구현하면서 실제 구조가 바뀌면 이 문서를 같이 고친다.
