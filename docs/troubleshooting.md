@@ -13,6 +13,12 @@ README의 "문제 해결 사례"와 면접 답변의 재료가 된다. 직접 �
 
 ---
 
+### [DOCS] PowerShell에서 `cd server && npm start`가 "'&&' 토큰은 이 버전에서 올바른 문 구분 기호가 아닙니다"
+- 문제: 확인용으로 안내받은 `cd server && npm start`를 VS Code 터미널(Windows PowerShell)에 붙여 넣자 파서 오류가 났다. README 실행 방법도 같은 형식이었다.
+- 원인: `&&`(앞 명령이 성공하면 다음 실행)는 bash와 PowerShell 7 이상의 문법이다. Windows에 기본으로 들어 있는 Windows PowerShell 5.1은 지원하지 않는다.
+- 해결: README 실행 방법을 한 줄에 명령 하나씩 쓰도록 바꿨다(bash·PowerShell·macOS 터미널 모두 동작). PowerShell 5.1에서 이어 쓰려면 `cd server; npm start`(`;`는 앞 명령의 성공 여부와 관계없이 실행).
+- 배운 점: 실행 방법을 쓸 때는 읽는 사람의 셸을 가정하지 않는다. Windows 사용자가 많은 환경이면 한 줄씩 쓰는 편이 안전하다.
+
 ### [MIG-007] PowerShell 스크립트(.ps1)에 쓴 한글 버튼 이름을 찾지 못함
 - 문제: WPF 영수증을 UI 자동화로 만들려고 `.ps1`에 `'영수증 생성'` 버튼 이름을 적었는데, 같은 코드를 콘솔에 직접 치면 찾고 파일로 실행하면 못 찾았다.
 - 원인: Windows PowerShell 5.1은 BOM 없는 UTF-8 파일을 시스템 ANSI 코드 페이지(CP949)로 읽는다. 파일 안 한글이 다른 글자로 바뀌어 이름이 일치하지 않았다. (같은 때 WPF 창이 최소화되어 좌표 -32000으로 클릭이 닿지 않는 문제도 겹쳤다.)

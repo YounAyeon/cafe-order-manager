@@ -22,8 +22,21 @@ async function getOrders(): Promise<Order[]> {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`GET /orders 실패: HTTP ${res.status}`);
-  // res.json()은 any를 돌려준다. 서버가 Order[] 모양으로 준다고 믿는 지점(검증은 하지 않음).
-  return (await res.json()) as Order[];
+  // res.json()은 any를 돌려준다. 믿지 않고 unknown으로 받아 실시간 수신(MIG-005)과 같은 규칙으로 검증한다.
+  // WPF OrderApiClient와 같은 동작: 응답 전체가 잘못되면 조회 실패, 잘못된 주문 하나는 그것만 건너뛴다.
+  const data: unknown = await res.json();
+  if (!Array.isArray(data)) throw new Error('GET /orders 응답이 배열이 아닙니다');
+
+  const orders: Order[] = [];
+  for (const item of data as unknown[]) {
+    const reason = validateOrder(item);
+    if (reason) {
+      console.warn(`[orders] 주문을 건너뜀: ${reason}`);
+      continue;
+    }
+    orders.push(item as Order);
+  }
+  return orders;
 }
 
 function createWindow(): void {
