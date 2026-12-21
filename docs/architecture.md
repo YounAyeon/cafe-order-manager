@@ -89,6 +89,10 @@ stateDiagram-v2
 - 조회를 메인 프로세스에서 하는 이유: 렌더러는 `file://` 출처라 `http://localhost:4000`으로 직접 `fetch`하면 CORS에 막힌다(서버에 CORS 헤더 없음, 서버는 바꾸지 않음). Node `fetch`에는 CORS가 없다.
 - preload는 `contextBridge`로 `getOrders` 하나만 공개한다(`ipcRenderer` 전체를 넘기지 않음).
 - 렌더러: `createdAt` 내림차순 정렬, 대표 메뉴 "X 외 N", 상태 한글(WPF와 같은 규칙). 서버 문자열은 `textContent`로만 넣는다. 0건이면 "들어온 주문이 없습니다", 조회 실패면 빨간 오류 문구(앱은 계속 실행).
-- 화면은 앱 시작 때 한 번만 조회한다. 새 주문 반영은 MIG-003(WebSocket, 렌더러에서 직접 연결: WebSocket에는 CORS가 적용되지 않음).
+- 화면은 앱 시작 때 한 번만 조회한다. 새 주문 반영은 MIG-005(WebSocket, 렌더러에서 직접 연결: WebSocket에는 CORS가 적용되지 않음).
 
+## Electron TypeScript (MIG-003)
+- 소스는 `electron/src/*.ts`, `tsc`(strict)가 `electron/dist/*.js`로 컴파일한다. `npm start` = `tsc && electron .`, `package.json`의 `main`은 `dist/main.js`. `dist/`는 git 제외.
+- 공유 타입은 `src/types.d.ts`(전역 선언): `Order`, `OrderItem`, `OrderStatus`, `OrderApi`, `Window.orderApi`. 메인·preload는 `import`를 쓰는 모듈, 렌더러는 `<script>`로 읽는 스크립트라 `import` 없이 전역 타입을 쓴다.
+- 경로: 메인이 `dist/`에서 실행되므로 `index.html`은 `path.join(__dirname, '..', 'index.html')`, preload는 `dist/preload.js`.
 > 구현하면서 실제 구조가 바뀌면 이 문서를 같이 고친다.

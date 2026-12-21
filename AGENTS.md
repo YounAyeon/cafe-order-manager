@@ -11,8 +11,8 @@
 ### 범위
 | 포함 | 제외 (이번엔 하지 않음) |
 |---|---|
-| WPF(.NET Framework 4.8) 주문 화면, MVVM 직접 구현 | 이관 앱의 상태 변경·취소·영수증 (WPF에만 구현) |
-| Electron + React Native(web) 주문 목록 화면 이관 (최소 범위, MIG-001~004, WPF 핵심 기능 완료 후) | |
+| WPF(.NET Framework 4.8) 주문 화면, MVVM 직접 구현 | 이관 앱의 상태 변경·취소 (WPF에만 구현). 영수증은 MIG-007에서만 데이터 생성 |
+| Electron + React Native(web) + TypeScript 주문 목록 화면 이관 (RN 화면은 Electron 창 안에서 실행, MIG-001~007, WPF 핵심 기능 완료 후) | |
 | Node 목업 서버(REST + WebSocket) | 실제 프린터 출력 (바이트를 파일로 저장까지만) |
 | 재연결·중복 방지·잘못된 JSON 처리 | DB, 로그인, 메뉴 관리 |
 | ESC/POS 바이트 생성 + CP949 인코딩 | 설치 파일 배포 |
@@ -21,7 +21,7 @@
 - 클라이언트: C#, WPF, .NET Framework 4.8, `System.Net.WebSockets.ClientWebSocket`, Newtonsoft.Json
 - MVVM: 라이브러리 없이 `ViewModelBase`, `RelayCommand` 직접 구현
 - 서버: Node.js LTS, Express, ws
-- 이관(MIG): Electron (`electron/`), React Native(web) + Expo (`mobile/`)
+- 이관(MIG): Electron + TypeScript (`electron/`), React Native(web) + Expo + TypeScript (`mobile/`). RN 화면은 Electron 창 안에서 실행한다 (2026-12-21 사람 승인)
 
 ## 핵심 규칙 5개 (항상 지킨다)
 1. **비밀값 금지**: `.env`, 토큰, 개인정보를 코드·커밋·문서에 넣지 않는다.

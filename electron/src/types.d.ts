@@ -1,0 +1,29 @@
+// 메인·preload·렌더러가 함께 쓰는 타입 (MIG-003).
+// import/export가 없는 선언 파일이라 전역으로 보인다. 렌더러(<script>)가 import 없이 쓰기 위해서다.
+// 서버 응답(GET /orders, WebSocket order.created)의 모양과 같다. WPF의 Models/Order.cs에 해당.
+
+/** 서버의 상태 이름. WPF OrderStatus enum과 같은 값. */
+type OrderStatus = 'Pending' | 'Accepted' | 'Completed' | 'Canceled';
+
+interface OrderItem {
+  name: string;
+  qty: number;
+  price: number;
+}
+
+interface Order {
+  id: string;
+  /** ISO 8601 문자열. 예: "2026-12-18T14:02:00+09:00" */
+  createdAt: string;
+  status: OrderStatus;
+  items: OrderItem[];
+}
+
+/** preload가 contextBridge로 렌더러에 공개하는 API */
+interface OrderApi {
+  getOrders(): Promise<Order[]>;
+}
+
+interface Window {
+  orderApi: OrderApi;
+}

@@ -1,0 +1,18 @@
+{
+  // MIG-003: src/*.ts → dist/*.js
+  // main·preload는 Node(Electron) 쪽 commonjs, renderer는 <script>로 읽는 브라우저 스크립트다.
+  // renderer가 import 없이 타입을 쓰도록 공유 타입은 src/types.d.ts에 전역으로 선언한다.
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "commonjs",
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "rootDir": "src",
+    "outDir": "dist",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["src"]
+}

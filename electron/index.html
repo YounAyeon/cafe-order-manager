@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <!-- CSP: 이 파일 안의 스크립트·스타일과 목업 서버(localhost:4000)만 허용한다.
-       connect-src는 MIG-002(GET /orders)와 MIG-003(WebSocket)에서 쓴다. -->
+       connect-src의 ws://는 MIG-005(WebSocket)에서 쓴다. GET /orders는 메인 프로세스가 하므로(MIG-002) 렌더러에는 필요 없다. -->
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src http://localhost:4000 ws://localhost:4000">
   <title>Cafe Order Manager</title>
@@ -11,11 +11,12 @@
 </head>
 <body>
   <h1>주문 목록</h1>
-  <!-- SCR-001 ③: 최신순, 주문번호·대표 메뉴·상태. 항목은 renderer.js가 채운다. -->
+  <!-- SCR-001 ③: 최신순, 주문번호·대표 메뉴·상태. 항목은 dist/renderer.js(src/renderer.ts 컴파일 결과)가 채운다. -->
   <ul id="order-list" class="order-list"></ul>
   <!-- 주문 0건 안내 또는 서버 연결 오류 문구 -->
   <p id="message" class="message" hidden></p>
   <!-- CSP script-src 'self' 때문에 인라인 스크립트 대신 별도 파일을 쓴다 -->
-  <script src="renderer.js"></script>
+  <!-- src/renderer.ts를 tsc로 컴파일한 결과 (MIG-003) -->
+  <script src="dist/renderer.js"></script>
 </body>
 </html>

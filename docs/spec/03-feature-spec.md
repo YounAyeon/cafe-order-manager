@@ -7,6 +7,7 @@
 | v0.1 | 2026-12-18 | 최초 작성 |
 | v0.2 | 2026-12-18 | MIG-001~004 추가 (Electron + React Native(web) 주문 목록 이관, 최소 범위) |
 | v0.3 | 2026-12-18 | MIG-002 처리 문구를 구현에 맞춤: 렌더러 직접 조회 → 메인 프로세스 조회 + IPC 전달 (렌더러 `file://`에서는 CORS에 막히고 서버는 바꾸지 않으므로). 완료 기준은 그대로 |
+| v0.4 | 2026-12-21 | 공고 기술 스택(TypeScript, Electron 안의 RN)에 맞춰 MIG 재구성: MIG-003 TS 전환, MIG-004 RN(Expo web)+TS를 Electron 창에서 실행, MIG-005 실시간 수신(구 MIG-003), MIG-006 이관 분석 문서, MIG-007 영수증 이관(선택). 구 MIG-004의 브라우저 단독 실행·세 클라이언트 비교는 MIG-004·006으로 흡수 |
 
 ---
 
@@ -82,7 +83,7 @@
 
 ---
 
-> **MIG 공통**: WPF 핵심 기능(ORD·RT·PRT)이 끝난 뒤 진행한다. 이관 대상은 SCR-001 ③ 주문 목록 화면 하나다. 같은 Node 목업 서버(`GET /orders`, WebSocket `order.created`)를 WPF와 함께 쓰고, 서버 코드는 바꾸지 않는다. 상태 변경, 취소, 영수증은 이관하지 않는다.
+> **MIG 공통**: WPF 핵심 기능(ORD·RT·PRT)이 끝난 뒤 진행한다. 이관 대상은 SCR-001 ③ 주문 목록 화면과 (MIG-007을 하는 경우) 영수증 데이터 생성이다. 신규 앱은 TypeScript로 작성하고, 화면은 React Native(Expo web)로 만들어 Electron 창 안에서 실행한다. 같은 Node 목업 서버(`GET /orders`, WebSocket `order.created`)를 WPF와 함께 쓰고, 서버 코드는 바꾸지 않는다. 상태 변경과 취소는 이관하지 않는다.
 
 ## MIG-001 Electron 앱 생성 (SCR-001 ③ 준비)
 - **입력**: `electron/` 폴더에서 `npm start`
@@ -103,22 +104,48 @@
   - [x] 서버가 꺼져 있어도 앱이 종료되지 않고 오류 문구가 보인다
   - [x] 상태가 대기/접수/완료 한글로 표시된다
 
-## MIG-003 Electron 실시간 주문 수신 (SCR-001 ③)
+## MIG-003 Electron TypeScript 전환
+- **입력**: `electron/`에서 `npm start`
+- **처리**: main·preload·renderer를 TypeScript(strict)로 바꾼다. `npm start`가 `tsc`로 컴파일한 뒤 실행한다. IPC로 주고받는 주문 타입(`Order`, `OrderItem`, `OrderStatus`)을 한 곳에 정의해 메인·preload·렌더러가 같이 쓴다
+- **출력**: MIG-002와 같은 화면
+- **완료 기준**
+  - [x] `npx tsc --noEmit`이 오류 0건이다 (strict: true)
+  - [x] `npm start`로 MIG-002 동작(최신순 목록, 서버 꺼짐 문구, 한글 상태)이 그대로 유지된다
+  - [x] 컴파일 결과물(`dist/`)이 git에 포함되지 않는다
+
+## MIG-004 React Native(Expo web) + TypeScript 화면을 Electron 안에서 실행 (SCR-001 ③)
+- **입력**: `electron/`에서 `npm start` (화면은 `mobile/`의 Expo 앱)
+- **처리**: `mobile/`에 Expo(TypeScript) 앱으로 주문 목록 화면을 만든다. 데이터는 Electron preload가 공개한 `window.orderApi`(IPC)로 받는다. 개발 중에는 Electron이 Expo 개발 서버를 `loadURL`로, 배포용은 `npx expo export -p web` 결과를 `loadFile`로 연다
+- **출력**: Electron 창 안의 RN 화면에 MIG-002와 같은 목록(최신순, 대표 메뉴, 한글 상태, 0건·오류 문구)
+- **완료 기준**
+  - [ ] Electron 창 안에서 RN 화면으로 주문 목록이 최신순으로 표시된다 (export 결과를 `loadFile`로 열었을 때)
+  - [ ] 서버가 꺼져 있어도 앱이 종료되지 않고 RN 화면에 오류 문구가 보인다
+  - [ ] `mobile/`에서 `npx tsc --noEmit`이 오류 0건이다
+  - [ ] `contextIsolation`이 true, `nodeIntegration`이 false로 유지된다
+- **시간 제한**: 4시간. 넘기면 중단하고 MIG-002 화면을 유지하며, 목표 구조와 막힌 지점을 MIG-006 문서에 적는다
+
+## MIG-005 실시간 주문 수신 (SCR-001 ③)
 - **입력**: 서버가 보내는 `{"type":"order.created","order":{...}}` 메시지
-- **처리**: WebSocket으로 받은 주문을 목록 맨 위에 추가한다. 이미 있는 주문 ID는 추가하지 않는다. JSON 파싱에 실패하면 무시하고 콘솔에 로그만 남긴다
+- **처리**: WebSocket으로 받은 주문을 목록 맨 위에 추가한다. 이미 있는 주문 ID는 추가하지 않는다. JSON 파싱에 실패하면 무시하고 콘솔에 로그만 남긴다. MIG-004가 성공하면 RN 화면에, 실패하면 MIG-002 화면에 구현한다
 - **출력**: 새로고침 없이 목록에 새 주문이 나타남
 - **완료 기준**
   - [ ] 서버가 보낸 주문이 새로고침 없이 목록 맨 위에 나타난다
   - [ ] 같은 주문을 두 번 받아도 목록에 한 번만 나타난다
   - [ ] 깨진 JSON을 받아도 앱이 멈추지 않고 이후 메시지를 계속 받는다
+  - [ ] 서버가 보낸 새 주문이 WPF와 신규 앱 두 화면에 모두 나타난다
 
-## MIG-004 React Native(web) 주문 목록 + 세 클라이언트 비교 (SCR-001 ③)
-- **입력**: `mobile/` 폴더에서 웹으로 실행 (Expo, react-native-web)
-- **처리**: `GET /orders`로 주문 목록을 최신순으로 표시하고, WebSocket `order.created`로 새 주문을 맨 위에 추가한다 (중복 ID는 추가하지 않음)
-- **출력**: 브라우저에서 보이는 주문 목록. WPF·Electron·RN(web)이 같은 서버에서 같은 주문을 받는다
+## MIG-006 이관 분석 문서
+- **출력**: `docs/migration-analysis.md`
 - **완료 기준**
-  - [ ] 웹 브라우저에서 주문 목록이 최신순으로 표시된다
-  - [ ] 서버가 보낸 새 주문이 WPF, Electron, RN(web) 세 화면에 모두 나타난다
-  - [ ] README에 세 클라이언트 비교 표(언어·UI 갱신 방식·실시간 수신 구현·스레드 처리)가 있다
+  - [ ] WPF 기능 ID 전부(ORD·RT·PRT)에 대해 이관 여부, 신규 앱 대응 위치, 이관하지 않은 이유가 표로 있다
+  - [ ] 구조 비교 표(언어·UI 갱신 방식·실시간 수신·스레드 처리·외부 통신 위치)가 WPF와 신규 앱에 대해 있다
+  - [ ] 전환 순서와 그 이유, 공존 기간(WPF와 신규 앱 병행)의 위험과 대응이 적혀 있다
+  - [ ] 직접 겪은 이관 문제(CORS → IPC 등)가 근거와 함께 적혀 있다
+
+## MIG-007 영수증 데이터 생성 이관 (선택, 시간 남으면)
+- **처리**: Electron 메인 프로세스(TS)에서 PRT-001·002와 같은 ESC/POS + CP949 바이트를 만들어 `output/receipt-<주문번호>.bin`에 저장한다
+- **완료 기준**
+  - [ ] 같은 주문으로 WPF와 신규 앱이 만든 파일이 바이트 단위로 같다
+  - [ ] 생성 로직이 메인 프로세스에 있고 화면은 IPC로 호출만 한다
 
 > 이력서 표현 주의: PRT는 "ESC/POS 출력 데이터 생성"이다. "프린터 연동"이라고 쓰지 않는다.
