@@ -19,9 +19,12 @@ flowchart LR
   REST -->|누락 주문 동기화| S1
   S2 -->|ESC/POS 바이트| F["output/receipt-*.bin"]
   subgraph EL["electron/ + mobile/ (MIG, TypeScript)"]
-    EM["메인 프로세스<br/>electron/src/main.ts"] -->|IPC orders:get<br/>preload.ts| ER["렌더러: RN 화면<br/>mobile/ (Expo web)"]
+    EM["메인 프로세스<br/>electron/src/main.ts"] -->|IPC orders:get · orders:created<br/>preload.ts| ER["렌더러: RN 화면<br/>mobile/ (Expo web)"]
+    ER -->|IPC receipt:save| EM
   end
   REST -->|GET /orders| EM
+  WS -->|실시간 주문| EM
+  EM -->|ESC/POS 바이트| F2["electron/output/receipt-*.bin"]
 ```
 
 ## 레이어 역할
@@ -111,4 +114,10 @@ stateDiagram-v2
 - 잘못된 메시지는 메인 터미널에 `[socket] 메시지를 건너뜀: (사유)`, 중복은 렌더러 콘솔에 `[order] 중복 주문 #N 무시`.
 - 재연결은 없다(명세 밖). 서버가 끊기면 앱을 다시 실행해야 한다. WPF(RT-002)와 다른 점.
 - WPF와 신규 앱의 기능별 대응, 구조 비교, 이관 판단은 `docs/migration-analysis.md`(MIG-006).
+
+## 영수증 데이터 생성 이관 (MIG-007)
+- 흐름: RN [영수증] 버튼(접수·완료 행만) → `window.orderApi.saveReceipt(order)` → preload `invoke('receipt:save')` → `main.ts` `ipcMain.handle` → `validateOrder`로 재검증 + 상태 확인 → `receipt.ts` `saveReceipt` → `electron/output/receipt-<번호>.bin`(git 제외) → 경로를 화면에 돌려줌.
+- `receipt.ts`는 WPF `ReceiptService.Build`와 같은 순서(초기화 → 가운데·굵게 가게명 → 주문번호·시각 → 왼쪽 정렬 메뉴 → 굵게 합계 → `0A`×3 → 자르기). 명령 바이트는 `escPos.ts`(WPF `EscPos.cs`).
+- CP949: `iconv-lite`. `TwoColumns` 폭은 인코딩 바이트 수. 가게명·한 줄 32칸·시각 형식·천 단위 쉼표·주문번호(int 변환)를 WPF와 맞춰 바이트가 같다.
+- 렌더러 입력도 믿지 않는다: id가 파일 이름에 들어가므로 숫자만 허용하는 검증이 경로 조작을 막는다.
 > 구현하면서 실제 구조가 바뀌면 이 문서를 같이 고친다.

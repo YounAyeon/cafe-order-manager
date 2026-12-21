@@ -13,6 +13,12 @@ README의 "문제 해결 사례"와 면접 답변의 재료가 된다. 직접 �
 
 ---
 
+### [MIG-007] PowerShell 스크립트(.ps1)에 쓴 한글 버튼 이름을 찾지 못함
+- 문제: WPF 영수증을 UI 자동화로 만들려고 `.ps1`에 `'영수증 생성'` 버튼 이름을 적었는데, 같은 코드를 콘솔에 직접 치면 찾고 파일로 실행하면 못 찾았다.
+- 원인: Windows PowerShell 5.1은 BOM 없는 UTF-8 파일을 시스템 ANSI 코드 페이지(CP949)로 읽는다. 파일 안 한글이 다른 글자로 바뀌어 이름이 일치하지 않았다. (같은 때 WPF 창이 최소화되어 좌표 -32000으로 클릭이 닿지 않는 문제도 겹쳤다.)
+- 해결: `Get-Content -Raw -Encoding UTF8`로 읽어 실행(또는 파일을 BOM 있는 UTF-8로 저장). 창은 `ShowWindow(h, 9)`로 복원한 뒤 클릭.
+- 배운 점: PRT-002와 같은 문제(인코딩을 모르고 읽으면 한글이 깨짐)가 도구 쪽에서도 생긴다. 한글이 들어간 스크립트는 인코딩을 명시한다.
+
 ### [MIG-003] `npx tsc`가 "This is not the tsc command you are looking for"
 - 문제: `npm install --save-dev typescript`가 네트워크 끊김(`ECONNRESET`)으로 실패했는데, 이어서 실행한 `npx tsc --version`이 엉뚱한 `tsc@2.0.4` 패키지를 내려받으려 했다.
 - 원인: `npx`는 로컬 `node_modules/.bin`에 명령이 없으면 같은 이름의 npm 패키지를 찾아 설치한다. TypeScript 컴파일러의 패키지 이름은 `typescript`이고, `tsc`라는 이름의 패키지는 전혀 다른(지원 종료된) 것이다. 설치가 실패해 로컬에 `tsc`가 없었기 때문에 생긴 일이다.

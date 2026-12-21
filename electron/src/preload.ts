@@ -19,6 +19,9 @@ const orderApi: OrderApi = {
       ipcRenderer.removeListener('orders:created', listener);
     };
   },
+
+  // MIG-007: 메인 프로세스의 ipcMain.handle('receipt:save')를 호출한다. 저장된 파일 경로를 돌려준다.
+  saveReceipt: (order) => ipcRenderer.invoke('receipt:save', order) as Promise<string>,
 };
 
 contextBridge.exposeInMainWorld('orderApi', orderApi);

@@ -28,6 +28,8 @@ interface OrderApi {
    * 돌려주는 함수를 부르면 구독을 끊는다(React useEffect 정리 함수에서 사용).
    */
   onOrderCreated(callback: (order: Order) => void): () => void;
+  /** 영수증 ESC/POS 바이트를 메인 프로세스에서 만들어 저장하고 파일 경로를 돌려준다 (MIG-007). 접수·완료 주문만. */
+  saveReceipt(order: Order): Promise<string>;
 }
 
 interface Window {
