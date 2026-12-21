@@ -15,7 +15,8 @@ namespace CafeOrderManager.Services
     /// <summary>
     /// ClientWebSocket으로 서버에 연결해 order.created를 받는다 (RT-001).
     /// 끊기면 1, 2, 4, 8, 16, 30초 간격으로 다시 연결하고, 연결될 때마다 놓친 주문을 REST로 가져온다 (RT-002).
-    /// 중복 방지(RT-003), 잘못된 JSON의 자세한 처리(RT-004)는 아직 없다.
+    /// 중복은 받는 쪽(MainViewModel.AddOrderIfNew)이 걸러낸다(RT-003).
+    /// 깨진 JSON·필수 필드 누락은 메시지 단위로 건너뛰고 로그만 남긴다. 어떤 예외도 수신·재연결 루프를 멈추지 않는다(RT-004).
     /// </summary>
     public sealed class OrderSocketService : IOrderSocketService
     {
@@ -116,9 +117,16 @@ namespace CafeOrderManager.Services
                     // 앱 종료가 아닌 취소 = HttpClient 시간 초과.
                     Debug.WriteLine($"[socket] 누락 주문 동기화 시간 초과: {ex.Message}");
                 }
-                catch (Exception ex) when (ex is JsonException || ex is FormatException || ex is ArgumentException || ex is OverflowException)
+                catch (JsonException ex)
                 {
+                    // 동기화 응답 전체가 깨진 경우. 개별 주문의 문제는 OrderApiClient가 그 주문만 건너뛴다.
                     Debug.WriteLine($"[socket] 누락 주문 응답을 읽지 못함: {ex.Message}");
+                }
+                catch (Exception ex) when (!(ex is OperationCanceledException))
+                {
+                    // 마지막 안전망: 예상하지 못한 오류가 나도 재연결 루프는 멈추지 않는다(RT-004).
+                    // 앱 종료 취소만 위(RunAsync)로 올려 보낸다.
+                    Debug.WriteLine($"[socket] 예상하지 못한 오류, 다시 연결합니다: {ex}");
                 }
 
                 return connected;
@@ -181,27 +189,58 @@ namespace CafeOrderManager.Services
             }
         }
 
+        /// <summary>
+        /// 메시지 하나를 처리한다. 어떤 메시지가 와도 여기서 예외가 밖으로 나가지 않는다(RT-004).
+        /// 그래서 잘못된 메시지 하나 때문에 수신 루프나 재연결 루프가 멈추지 않는다.
+        /// </summary>
         private void HandleMessage(string text)
         {
-            Order order;
             try
             {
-                var message = JsonConvert.DeserializeObject<OrderMessageDto>(text);
-                if (message?.Type != "order.created" || message.Order == null)
-                {
-                    Debug.WriteLine($"[socket] 처리하지 않는 메시지: {text}");
-                    return;
-                }
-                order = message.Order.ToOrder();
+                ProcessMessage(text);
             }
-            catch (Exception ex) when (ex is JsonException || ex is FormatException || ex is ArgumentException || ex is OverflowException)
+            catch (Exception ex)
             {
-                // 깨진 JSON이나 형식이 다른 값. 앱이 죽지 않게 건너뛴다. 자세한 처리는 RT-004.
-                Debug.WriteLine($"[socket] 메시지를 읽지 못해 건너뜀: {ex.Message} / {text}");
+                // 마지막 안전망: 예상하지 못한 오류도 이 메시지 하나만 버리고 수신은 계속한다(csharp-wpf.md 예외 규칙).
+                Debug.WriteLine($"[socket] 메시지 처리 중 예상하지 못한 오류, 건너뜀: {ex} / {text}");
+            }
+        }
+
+        /// <summary>파싱 → 종류 확인 → 필수 필드 검증 → 알림. 각 단계에서 문제가 있으면 로그만 남기고 건너뛴다.</summary>
+        private void ProcessMessage(string text)
+        {
+            OrderMessageDto message;
+            try
+            {
+                message = JsonConvert.DeserializeObject<OrderMessageDto>(text);
+            }
+            catch (JsonException ex)
+            {
+                // 깨진 JSON, 또는 숫자 자리에 글자처럼 타입이 맞지 않는 값.
+                Debug.WriteLine($"[socket] JSON을 읽지 못해 건너뜀: {ex.Message} / {text}");
                 return;
             }
 
-            Publish(order);
+            if (message?.Type != "order.created")
+            {
+                Debug.WriteLine($"[socket] 처리하지 않는 메시지: {text}");
+                return;
+            }
+
+            if (message.Order == null)
+            {
+                Debug.WriteLine($"[socket] order가 없어 건너뜀: {text}");
+                return;
+            }
+
+            string error = message.Order.Validate();
+            if (error != null)
+            {
+                Debug.WriteLine($"[socket] 필수 필드 문제로 건너뜀: {error} / {text}");
+                return;
+            }
+
+            Publish(message.Order.ToOrder());
         }
 
         /// <summary>마지막 주문 시각을 갱신하고 받는 쪽에 알린다. WebSocket 수신과 REST 동기화가 같이 쓴다.</summary>

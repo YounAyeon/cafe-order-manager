@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
-using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -40,7 +40,21 @@ namespace CafeOrderManager.Services
                 string json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
 
                 var dtos = JsonConvert.DeserializeObject<List<OrderDto>>(json) ?? new List<OrderDto>();
-                return dtos.Select(dto => dto.ToOrder()).ToList();
+
+                // 잘못된 주문이 하나 섞여 있어도 나머지는 받는다(RT-004).
+                // 전체를 실패로 처리하면 서버가 같은 응답을 줄 때마다 동기화가 실패해 영영 연결되지 못한다.
+                var orders = new List<Order>();
+                foreach (var dto in dtos)
+                {
+                    string error = dto == null ? "빈 주문(null)" : dto.Validate();
+                    if (error != null)
+                    {
+                        Debug.WriteLine($"[api] 잘못된 주문을 건너뜀: {error}");
+                        continue;
+                    }
+                    orders.Add(dto.ToOrder());
+                }
+                return orders;
             }
         }
     }

@@ -11,5 +11,15 @@ namespace CafeOrderManager.Services
                 message, title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
             return result == MessageBoxResult.Yes;
         }
+
+        public void Inform(string message, string title)
+        {
+            MessageBox.Show(message, title, MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        public void ShowError(string message, string title)
+        {
+            MessageBox.Show(message, title, MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 }

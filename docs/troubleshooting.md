@@ -13,6 +13,26 @@ README의 "문제 해결 사례"와 면접 답변의 재료가 된다. 직접 �
 
 ---
 
+### [MIG-007] PowerShell 스크립트(.ps1)에 쓴 한글 버튼 이름을 찾지 못함
+- 문제: WPF 영수증을 UI 자동화로 만들려고 `.ps1`에 `'영수증 생성'` 버튼 이름을 적었는데, 같은 코드를 콘솔에 직접 치면 찾고 파일로 실행하면 못 찾았다.
+- 원인: Windows PowerShell 5.1은 BOM 없는 UTF-8 파일을 시스템 ANSI 코드 페이지(CP949)로 읽는다. 파일 안 한글이 다른 글자로 바뀌어 이름이 일치하지 않았다. (같은 때 WPF 창이 최소화되어 좌표 -32000으로 클릭이 닿지 않는 문제도 겹쳤다.)
+- 해결: `Get-Content -Raw -Encoding UTF8`로 읽어 실행(또는 파일을 BOM 있는 UTF-8로 저장). 창은 `ShowWindow(h, 9)`로 복원한 뒤 클릭.
+- 배운 점: PRT-002와 같은 문제(인코딩을 모르고 읽으면 한글이 깨짐)가 도구 쪽에서도 생긴다. 한글이 들어간 스크립트는 인코딩을 명시한다.
+
+### [MIG-003] `npx tsc`가 "This is not the tsc command you are looking for"
+- 문제: `npm install --save-dev typescript`가 네트워크 끊김(`ECONNRESET`)으로 실패했는데, 이어서 실행한 `npx tsc --version`이 엉뚱한 `tsc@2.0.4` 패키지를 내려받으려 했다.
+- 원인: `npx`는 로컬 `node_modules/.bin`에 명령이 없으면 같은 이름의 npm 패키지를 찾아 설치한다. TypeScript 컴파일러의 패키지 이름은 `typescript`이고, `tsc`라는 이름의 패키지는 전혀 다른(지원 종료된) 것이다. 설치가 실패해 로컬에 `tsc`가 없었기 때문에 생긴 일이다.
+- 해결: `npm install --save-dev typescript`를 다시 실행해 설치했다(네트워크 끊김은 일시적). 이후 `npx tsc`는 로컬 TypeScript를 쓴다. `end-check.sh`에서는 `npx --no-install tsc`로 써서, 설치가 안 된 상태면 다른 패키지를 받지 않고 바로 실패하게 했다.
+- 배운 점: `npx 명령`은 "로컬에 없으면 인터넷에서 받아 실행"이다. 설치 실패 뒤에는 `npx`를 쓰기 전에 설치부터 확인한다.
+
+### [PRT-002] UTF-8로 만든 영수증의 한글이 CP949 프린터에서 깨짐
+- 문제: PRT-001에서 UTF-8로 만든 `receipt-1023.bin`을 CP949로 읽으면(국내 영수증 프린터가 하는 일) 한글이 깨진다. `주문` → `二쇰Ц`, `카페라떼` → `移댄럹?쇰뼹`, `합계` → `?⑷퀎`. 영문과 숫자는 그대로 나온다.
+- 원인: 같은 글자도 인코딩마다 바이트가 다르다. `주문`은 UTF-8로 `EC A3 BC EB AC B8`(한 글자 3바이트), CP949로 `C1 D6 B9 AE`(한 글자 2바이트)다. 프린터는 받은 바이트를 CP949 표에서 찾기 때문에 UTF-8 바이트를 엉뚱한 글자로 찍는다. 영문·숫자는 두 인코딩 모두 ASCII와 같아서 멀쩡하다.
+- 해결: `App.xaml.cs`에서 `ReceiptService`에 넘기는 인코딩을 `Encoding.GetEncoding(949)`로 바꿨다. 다시 만든 파일은 `C1 D6 B9 AE 20 23 31 30 32 33`(`주문 #1023`)으로 시작하고 CP949로 읽으면 한글이 정상이다.
+- 함께 고친 것: 오른쪽 정렬이 글자 수 기준이라 한글 줄이 밀렸다(프린터에서 한글은 두 칸). `TwoColumns`가 `_encoding.GetByteCount`로 폭을 계산하게 바꿔, `카페라떼 x1`(11바이트) + 공백 16 + `5,000`(5) = 32칸으로 맞췄다.
+- 확인 방법: PowerShell에서 `[Text.Encoding]::GetEncoding(949).GetString([IO.File]::ReadAllBytes("<경로>"))`로 읽어 보고, `Format-Hex <경로>`로 바이트를 본다.
+- 배운 점: 문자열은 인코딩을 정해야 바이트가 된다. 받는 쪽(프린터)이 쓰는 인코딩에 맞춰야 한다. CP949에 없는 글자(이모지 등)는 `?`로 바뀐다.
+
 ### [HARNESS] "WPF 앱(.NET Framework)" 템플릿이 보이지 않음
 - 문제: 새 프로젝트를 만들 때 .NET Framework용 WPF 템플릿이 목록에 없었다.
 - 원인: VS Code(C# Dev Kit)의 "새 .NET 프로젝트 만들기"에서 찾고 있었다. 이 메뉴는 .NET 6/8(SDK 스타일) 템플릿만 보여 준다.
@@ -25,6 +45,13 @@ README의 "문제 해결 사례"와 면접 답변의 재료가 된다. 직접 �
 - 해결: 터미널이나 VS Code를 다시 열었다.
 - 배운 점: 환경 변수는 프로세스가 시작될 때 복사된다. 도구를 설치한 뒤에는 셸을 새로 연다.
 - 재발(SERVER): VS Code 터미널에서 `npm install`이 "'npm' 용어가 … 인식되지 않습니다"로 실패했다. 같은 원인이다. VS Code를 완전히 닫았다 열거나, 그 터미널에서 `$env:Path += ";C:\Program Files\nodejs"`를 실행한다. Reload Window로는 PATH가 다시 읽히지 않는다.
+- 재발(MIG-002): 서버를 띄운 터미널과 다른 새 터미널에서 `electron/`의 `npm start`가 같은 오류로 실패했다. 같은 해결(`$env:Path += ";C:\Program Files\nodejs"`)로 실행했다. 새 터미널마다 다시 해야 하므로 VS Code를 완전히 다시 여는 것이 근본 해결이다.
+
+### [RT-002] PR이 develop이 아니라 main으로 머지됨
+- 문제: RT-002 PR(#6)이 main으로 머지되어 `origin/develop`은 RT-001에 머물러 있었다.
+- 원인: 저장소 기본 브랜치가 main이라 GitHub에서 PR을 만들 때 base가 main으로 잡혔다.
+- 해결: main이 develop보다 RT-002 머지 하나만 앞서 있는 것을 확인(`git log origin/develop..origin/main`)하고, develop을 fast-forward로 맞췄다(`git merge --ff-only origin/main` 후 `git push origin develop`). main을 되돌리지는 않았다. Revert는 나중에 develop → main 머지 때 RT-002가 빠지는 함정이 있고, force push는 원격 이력을 지운다.
+- 배운 점: PR을 만들 때 base 드롭다운을 확인한다. 저장소 Settings → General → Default branch를 develop으로 바꾸면 기본값이 develop이 된다.
 
 ### [SERVER] 서버를 끈 뒤 다시 켜면 EADDRINUSE (4000 포트 사용 중)
 - 문제: `npm start`로 띄운 서버를 끄고 `npm run start:chaos`로 다시 켜자 `listen EADDRINUSE :::4000`으로 바로 종료됐다.

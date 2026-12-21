@@ -1,0 +1,18 @@
+{
+  // MIG-003: src/*.ts → dist/*.js. main·preload는 Node(Electron) 쪽 commonjs.
+  // 화면(렌더러)은 MIG-004부터 mobile/의 React Native(Expo web) 앱이다.
+  // 공유 타입 src/types.d.ts는 전역 선언이라 mobile/tsconfig.json도 include해서 같이 쓴다.
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "commonjs",
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "rootDir": "src",
+    "outDir": "dist",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["src"]
+}

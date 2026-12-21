@@ -1,0 +1,24 @@
+{
+  "name": "cafe-order-electron",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cafe Order Manager 주문 목록 화면 Electron 이관 (MIG)",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "tsc && electron .",
+    "dev": "tsc && electron . --renderer-url=http://localhost:8081"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "electron": "^45.8.2",
+    "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "iconv-lite": "^0.7.3"
+  }
+}

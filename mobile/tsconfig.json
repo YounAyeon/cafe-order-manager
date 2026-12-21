@@ -1,0 +1,9 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true
+  },
+  // MIG-004: IPC로 주고받는 주문 타입(Order, OrderStatus, OrderApi, Window.orderApi)은
+  // Electron 쪽 전역 선언 파일 하나를 같이 쓴다. 양쪽 모양이 어긋날 수 없게 원본을 하나로 둔다.
+  "include": ["**/*.ts", "**/*.tsx", "../electron/src/types.d.ts"]
+}

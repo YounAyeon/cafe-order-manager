@@ -19,6 +19,28 @@ const AUTO_INTERVAL_MS = Number(process.env.AUTO_INTERVAL_MS) || 10000;
 // chaos 모드 확률 (RT-003 중복, RT-004 깨진 JSON 재현용)
 const CHAOS_DUPLICATE_RATE = 0.3;
 const CHAOS_BROKEN_RATE = 0.2;
+const CHAOS_INVALID_RATE = 0.2; // JSON은 맞지만 필수 필드가 빠졌거나 잘못된 메시지 (RT-004)
+
+// 필드 누락 메시지에 쓰는 번호. 진짜 주문(1025~)과 겹치지 않게 9001부터 쓴다.
+// 클라이언트가 걸러내지 못하면 목록에 #9001 같은 번호가 보이므로 바로 알 수 있다.
+let nextInvalidId = 9001;
+
+const INVALID_CASES = [
+  ['id 없음', (o) => { delete o.id; }],
+  ['createdAt 없음', (o) => { delete o.createdAt; }],
+  ['status 잘못됨', (o) => { o.status = 'Unknown'; }],
+  ['items 비어 있음', (o) => { o.items = []; }],
+  ['items에 null', (o) => { o.items = [null]; }],
+  ['qty 0', (o) => { o.items[0].qty = 0; }],
+];
+
+function makeInvalidMessage(order) {
+  const bad = JSON.parse(JSON.stringify(order));
+  bad.id = String(nextInvalidId++);
+  const [reason, apply] = INVALID_CASES[Math.floor(Math.random() * INVALID_CASES.length)];
+  apply(bad);
+  return { text: JSON.stringify({ type: 'order.created', order: bad }), reason, id: bad.id };
+}
 
 const MENU = [
   { name: '아메리카노', price: 4500 },
@@ -119,6 +141,11 @@ function broadcastOrderCreated(order) {
   if (CHAOS && Math.random() < CHAOS_BROKEN_RATE) {
     sendToAll(message.slice(0, Math.floor(message.length / 2))); // 중간에서 잘린 JSON (RT-004)
     console.log('[chaos] 깨진 JSON 전송');
+  }
+  if (CHAOS && Math.random() < CHAOS_INVALID_RATE) {
+    const invalid = makeInvalidMessage(order);
+    sendToAll(invalid.text); // 필수 필드 누락·잘못된 값 (RT-004)
+    console.log(`[chaos] 필드 누락 메시지 전송 (${invalid.reason}, id ${invalid.id ?? '없음'})`);
   }
   console.log(`[order] #${order.id} 생성, ${wss.clients.size}개 클라이언트에 전송`);
 }

@@ -87,6 +87,9 @@
     <Compile Include="Services\OrderSocketService.cs" />
     <Compile Include="Services\IOrderApiClient.cs" />
     <Compile Include="Services\OrderApiClient.cs" />
+    <Compile Include="Services\EscPos.cs" />
+    <Compile Include="Services\IReceiptService.cs" />
+    <Compile Include="Services\ReceiptService.cs" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Properties\AssemblyInfo.cs">

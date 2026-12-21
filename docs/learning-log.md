@@ -119,3 +119,82 @@
 - 왜 필요한가: 끊긴 동안 서버가 보낸 `order.created`는 받을 수 없으므로, 다시 연결되면 `GET /orders?since=<마지막 주문 시각>`으로 가져온다. 첫 연결은 since 없이 전체를 받아 처음 목록으로 쓴다. 시각은 밀리초와 시간대까지 보내고(`yyyy-MM-dd'T'HH:mm:ss.fffzzz`), `+09:00`의 `+`가 URL에서 공백이 되지 않게 `Uri.EscapeDataString`으로 `%2B` 인코딩한다. 서버는 최신순으로 주므로 오래된 것부터 알려서 `Insert(0)` 뒤에도 최신순이 유지되게 한다. `HttpClient`는 하나를 계속 쓴다(요청마다 만들면 소켓이 쌓인다).
 - 다른 방법: 마지막 주문 id로 동기화(`afterId`). 동기화 중 들어온 소켓 메시지를 따로 모았다가 합치기(더 정확하지만 복잡하다).
 - 오류가 나면 볼 곳: 출력 창의 `[socket] 동기화: since=…, N건`. 0건인데 빠진 주문이 있으면 브라우저로 같은 URL을 열어 본다. 400이면 시각 형식, `TaskCanceledException`이면 5초 시간 초과다. 앱 종료 취소와 시간 초과는 둘 다 `OperationCanceledException`이라 `when (token.IsCancellationRequested)`로 구분한다.
+
+### [RT-003] 중복 방지와 멱등성 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 같은 주문은 두 경로로 다시 올 수 있다. 서버·네트워크가 같은 메시지를 두 번 보내는 경우(chaos 모드), 재연결 직후 동기화(GET)와 소켓 수신이 겹치는 경우. 주문번호로 한 번만 넣으면 같은 메시지를 몇 번 받아도 결과가 같다(멱등성). 두 경로 모두 `MainViewModel.AddOrderIfNew` 한 곳을 지나고, 이 메서드는 Dispatcher 안(UI 스레드)에서만 실행되므로 "있는지 확인 → 추가" 사이에 다른 스레드가 끼어들 수 없다(경쟁 상태 없음).
+- 다른 방법: `HashSet<int>`로 번호를 따로 관리하면 검사가 O(1)이지만 `Orders`와 항상 맞춰야 한다(지금은 수백 건이라 `Any`로 충분). 서비스에서 걸러내는 방법(ViewModel은 단순해지지만 목록에 무엇이 있는지는 ViewModel이 가장 잘 안다). 서버가 메시지마다 고유 번호를 붙이고 클라이언트가 확인하는 방법.
+- 오류가 나면 볼 곳: VS 출력 창(보기 → 출력, "디버그")의 `[order] 중복 주문 #N 무시`. 서버 콘솔의 `[chaos] 주문 #N 중복 전송`과 짝이 맞아야 한다. 새 주문이 안 들어오면 서버를 재시작해 번호가 1025부터 다시 매겨진 것은 아닌지 본다(목업 서버 한계). 출력 창의 `예외 발생: JsonReaderException`은 catch가 잡기 전의 알림이라 문제가 아니다.
+
+### [RT-004] 신뢰할 수 없는 입력 검증하기 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 형식이 맞는 JSON이어도 내용이 틀릴 수 있다. `createdAt`이 없으면 `DateTimeOffset`은 0001-01-01로 조용히 채워지고, `status`가 `"1"`이면 `Enum.Parse`가 숫자로 받아들인다. 그래서 파싱과 검증을 나눴다. `OrderDto.Validate()`가 사유 문구를 돌려주고(문제 없으면 null), `ToOrder()`는 통과한 값만 받는다. `CreatedAt`을 `DateTimeOffset?`로 바꿔 "값 없음"을 null로 구분하고, `int.TryParse`와 `Enum.IsDefined(typeof(OrderStatus), 문자열)`(정의된 이름인지, 대소문자 구분)로 확인한다. 기준은 서버의 POST 검증과 같게 맞췄다.
+- 다른 방법: `[JsonProperty(Required = Required.Always)]`(누락은 잡지만 qty 범위 같은 값 검사는 따로 필요). JSON Schema 검증, FluentValidation 같은 라이브러리(기술 스택 밖). 예외로 알리기(`ToOrder`가 던지고 잡기) — 잘못된 입력은 예상된 일이라 예외보다 반환값이 맞다.
+- 오류가 나면 볼 곳: VS 출력 창의 `[socket] 필수 필드 문제로 건너뜀: (사유)`. 정상 주문이 걸러지면 사유를 보고 서버가 보낸 값과 비교한다(status는 대소문자 구분). 목록에 #9xxx가 보이면 chaos 모드의 필드 누락 메시지가 검증을 통과한 것이다.
+
+### [RT-004] 예외를 어디서 잡을까: 안전망 두 겹 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 알려진 예외 4종류만 잡던 때는 `"items":[null]`의 `NullReferenceException`이 루프 밖으로 나가 수신이 아무 표시 없이 멈출 수 있었다. 메시지 단위(`HandleMessage`)에서 모든 예외를 잡으면 그 메시지만 버리고 수신을 계속하고, 연결 단위(`ConnectAndReceiveAsync`)에서 잡으면 재연결 루프가 다시 시도한다. 단 앱 종료 취소(`OperationCanceledException`)는 `when` 필터로 제외해 위로 보낸다(삼키면 앱을 닫아도 루프가 돈다). 동기화 응답은 잘못된 주문만 건너뛴다(전체를 실패로 하면 같은 응답이 올 때마다 연결에 실패한다).
+- 다른 방법: 알려진 예외만 계속 추가하기(빠뜨린 하나가 수신 전체를 멈춘다). 모든 곳에서 다 잡기(진짜 버그가 묻힌다) — 그래서 안전망 로그에는 `ex.Message`가 아니라 스택 트레이스가 있는 `ex` 전체를 남긴다.
+- 오류가 나면 볼 곳: 출력 창의 `메시지 처리 중 예상하지 못한 오류`, `예상하지 못한 오류, 다시 연결합니다`. 이 줄이 보이면 검증이 놓친 경우가 있다는 뜻이니 스택 트레이스를 보고 `Validate`에 규칙을 추가한다. `예외 발생: JsonReaderException`은 catch 전의 알림이라 문제가 아니다.
+
+### [PRT-001] ESC/POS 명령과 바이트 쌓기 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 영수증 프린터는 텍스트 사이에 끼운 명령 바이트로 굵게·정렬·자르기를 바꾼다(ESC = `0x1B`, GS = `0x1D`). 초기화 `1B 40`을 맨 앞에, 자르기 `1D 56 00`을 맨 끝에 두고, 굵게 `1B 45 01/00`과 정렬 `1B 61 01/00`은 켜고 끄는 짝을 맞춘다. 명령을 `EscPos`에 이름 붙인 상수로 모아 `BoldOn`처럼 읽히게 했고, `MemoryStream`에 명령과 `Encoding.GetBytes(텍스트)`를 차례로 써서 `byte[]`를 만든다. `Build`(바이트 만들기)와 `Save`(파일 쓰기)를 나눠 바이트를 따로 확인하기 쉽게 했다. 인코딩은 생성자로 받아 PRT-002에서 넘기는 값만 바꾸면 된다.
+- 다른 방법: ESCPOS_NET 같은 라이브러리(기술 스택 밖, 바이트를 직접 다뤄 보는 것이 목표). `List<byte>`에 `AddRange`로 쌓기. 레이아웃을 템플릿 문자열로 만들고 마지막에 한 번에 인코딩하기(명령 바이트를 끼우기가 불편하다).
+- 오류가 나면 볼 곳: PowerShell `Format-Hex 파일`로 바이트 순서를 본다. 맨 앞 `1B 40`, 맨 끝 `1D 56 00`이 아니면 `Build`의 순서를 본다. 굵게가 끝까지 이어지면 `BoldOff`가 빠졌다. 금액에 쉼표가 없으면 `N0` 서식, 한글 줄 정렬이 어긋나면 글자 수 기준 정렬(PRT-002)을 본다.
+
+### [PRT-001] 버튼 활성 조건과 Service 호출만 하는 ViewModel (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 완료 기준이 "생성 로직은 Service, ViewModel은 호출만"이다. `CreateReceipt`는 `_receipt.Save()`를 부르고 결과를 `IDialogService.Inform`으로 알리기만 한다. 버튼을 켜는 조건(접수·완료, 취소 제외)은 화면 상태 판단이라 ViewModel의 `CanCreateReceipt`에 둔다. 파일 저장 실패(권한, 잠금)는 예상 가능한 오류라 `IOException`/`UnauthorizedAccessException`만 잡아 `ShowError`로 보여 준다.
+- 다른 방법: 결과를 대화상자 대신 상태 표시줄 문구로 보여 주기(화면설계에 없는 요소가 늘어난다). 저장을 async로(수백 바이트라 필요 없다).
+- 오류가 나면 볼 곳: 버튼이 늘 비활성이면 `App.xaml.cs`에서 `ReceiptService`를 넘겼는지(null이면 비활성). 파일 위치는 대화상자의 경로(VS 실행 시 `bin\Debug\output\`).
+
+### [PRT-002] 문자열과 바이트 사이의 인코딩: CP949 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: C# `string`은 글자이고, 프린터에 보내는 것은 바이트다. 글자를 바이트로 바꾸는 규칙이 인코딩이고, 받는 쪽과 같은 규칙을 써야 한다. 국내 영수증 프린터는 CP949로 읽으므로 `Encoding.GetEncoding(949)`를 쓴다. `주문`은 UTF-8로 6바이트(`EC A3 BC EB AC B8`), CP949로 4바이트(`C1 D6 B9 AE`)다. UTF-8 바이트를 CP949로 읽으면 `二쇰Ц`처럼 깨진다. 영문·숫자는 두 인코딩 모두 ASCII와 같아서 멀쩡하다. 인코딩을 생성자로 주입해 둔 덕분에 `App.xaml.cs` 한 줄만 바꿨다.
+- 다른 방법: 프린터에 코드 페이지를 바꾸는 명령을 보내기(기종마다 명령이 다르다). UTF-8을 지원하는 프린터 쓰기(국내 매장 기종은 드물다). 정렬 폭은 한글 범위를 직접 판별하는 함수로 셀 수도 있지만, `_encoding.GetByteCount`가 CP949에서 한글 2·영문 1을 돌려주므로 그대로 인쇄 칸 수로 쓴다.
+- 오류가 나면 볼 곳: `[Text.Encoding]::GetEncoding(949).GetString([IO.File]::ReadAllBytes(경로))`로 읽어 본다. 한글이 깨지면 `App.xaml.cs`에서 넘긴 인코딩을 본다. `?`가 보이면 CP949에 없는 글자(이모지 등)다. 정렬이 어긋나면 `TwoColumns`의 바이트 계산을 본다. .NET 6 이상으로 옮기면 `GetEncoding(949)`가 `NotSupportedException`을 내므로 `CodePagesEncodingProvider`를 먼저 등록해야 한다.
+
+### [MIG-001] Electron의 두 프로세스와 보안 기본값 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: Electron 앱은 두 종류의 프로세스로 나뉜다. 메인 프로세스(`main.js`)는 Node에서 돌며 창을 만들고, 렌더러(`index.html`)는 창 안의 웹 페이지다. WPF로 치면 `App.OnStartup`이 창을 띄우는 쪽, XAML 화면이 렌더러에 가깝다. `contextIsolation: true`, `nodeIntegration: false`는 렌더러가 `require`·`fs` 같은 Node 기능을 못 쓰게 막아, 화면에 들어온 데이터(서버가 보낸 주문 등)가 PC 권한을 얻지 못하게 한다. 둘 다 기본값이지만 완료 기준이라 코드에 적었다. CSP 메타 태그는 페이지가 불러올 수 있는 곳을 자기 파일과 목업 서버로 제한한다.
+- 다른 방법: Electron Forge 템플릿(패키징·배포까지 만들어 주지만 범위 밖이고 파일이 많다). 렌더러에 Node 기능이 필요하면 preload + `contextBridge`로 필요한 함수만 연다(이번엔 `fetch`/`WebSocket`만 쓰므로 불필요). CSP는 메인 프로세스에서 응답 헤더로 붙일 수도 있다.
+- 오류가 나면 볼 곳: 창이 안 뜨면 `npm start`를 실행한 터미널(메인 프로세스 로그). 화면이 비면 개발자 도구(Ctrl+Shift+I) Console. 서버 연결이 막히면 Console의 "Refused to connect ... Content Security Policy"와 `connect-src` 주소·포트. `npm`을 인식하지 못하면 troubleshooting의 Node PATH 항목.
+
+### [MIG-002] CORS를 피해 메인 프로세스에서 조회하고 IPC로 넘기기 (2026-12-18)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 브라우저(렌더러)는 페이지 출처와 다른 서버로 요청할 때 서버가 `Access-Control-Allow-Origin` 헤더로 허락해야 응답을 보여 준다(CORS). 렌더러는 `file://`, 서버는 `http://localhost:4000`이라 출처가 다르고, 목업 서버에는 그 헤더가 없다. 메인 프로세스는 Node라서 이 제한이 없으므로 여기서 `fetch`하고, `ipcMain.handle('orders:get')` ↔ `ipcRenderer.invoke('orders:get')`로 결과를 넘긴다. preload의 `contextBridge.exposeInMainWorld`는 렌더러에 `window.orderApi.getOrders` 하나만 공개한다. WPF로 치면 ViewModel(렌더러)이 Service 인터페이스(`orderApi`)만 알고 실제 통신은 Service(메인)가 하는 구조와 비슷하다.
+- 다른 방법: 서버에 CORS 헤더 추가(명세상 서버 변경 금지). 메인에서 `session.webRequest`로 응답 헤더를 덧붙이기(보안 규칙 우회라 설명이 어색). `nodeIntegration: true`로 렌더러에서 Node 쓰기(서버 데이터가 PC 권한을 얻을 수 있어 위험).
+- 오류가 나면 볼 곳: `npm start` 터미널의 `[orders] 주문 목록을 가져오지 못함:`(`ECONNREFUSED`면 서버 꺼짐, `HTTP 4xx/5xx`면 서버 응답). 개발자 도구 Console의 `window.orderApi is undefined`(preload 경로·오류). 상태가 영문으로 보이면 `STATUS_TEXT`에 없는 값. 서버 문자열은 `innerHTML`이 아니라 `textContent`로 넣어야 HTML로 해석되지 않는다.
+
+### [MIG-003] JavaScript를 TypeScript(strict)로 옮기기 (2026-12-21)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 메인·preload·렌더러가 IPC로 주고받는 주문의 모양을 컴파일 시점에 맞추기 위해서다. `src/types.d.ts`에 `Order`, `OrderStatus`(`'Pending' | 'Accepted' | 'Completed' | 'Canceled'`), `OrderApi`를 한 번 정의하고 세 파일이 같이 쓴다(WPF의 `Models/Order.cs` 역할). `strict`가 잡아 준 것: `getElementById`의 `null` 가능성(`requireElement`로 처리), 타입 없는 매개변수(암시적 `any`), `catch (err)`의 `unknown`(`instanceof Error` 확인 후 `message`). `STATUS_TEXT: Record<OrderStatus, string>`은 상태가 늘면 번역 누락을 컴파일 오류로 알려 준다(C# `switch`에서 enum 값을 빠뜨리는 실수를 막는 셈).
+- 다른 방법: 공유 타입을 `export`/`import`하는 방식이 일반적이지만, `<script>`로 읽는 렌더러에 `import`를 쓰면 commonjs 컴파일 결과에 `exports`가 붙어 브라우저에서 "exports is not defined"가 난다. 그래서 `import`/`export` 없는 `.d.ts`(전역 선언)를 썼다. JS 그대로 `// @ts-check` + JSDoc으로 검사만 받는 방법, esbuild/vite로 번들링하는 방법도 있다.
+- 오류가 나면 볼 곳: `npm run typecheck`(파일·줄·오류 코드). 창이 하얗면 `dist/`가 생겼는지와 `package.json`의 `main`(`dist/main.js`), `index.html`의 `dist/renderer.js` 경로. `res.json()`·`ipcRenderer.invoke`는 `any`라 `as Order[]`로 "믿는" 지점이고 실제 값 검증은 아니다(MIG-005에서 WebSocket 메시지는 검증 필요). preload 컴파일 결과의 `exports` 코드는 Electron 샌드박스에서 동작함을 실행으로 확인했다.
+
+### [MIG-004] React Native(Expo web) 화면을 Electron 창에 띄우기 (2026-12-21)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 공고의 "Electron 기반 React Native" 구조다. RN 컴포넌트(`View`, `Text`, `FlatList`)를 react-native-web이 DOM으로 바꿔 그리고, Expo가 그 결과를 정적 파일(`npx expo export -p web` → `dist/`)로 만든다. Electron 메인 프로세스는 그 `index.html`을 `loadFile`로 연다. 화면은 RN, 창·IPC·서버 통신은 Electron이 맡는다. WPF로 치면 XAML(View)만 RN으로 바꾸고 Service 역할(메인 프로세스)은 그대로 둔 셈이다. 막힐 줄 알았던 `file://` 경로 문제는 `app.json`의 `experiments.baseUrl: "."` 한 줄로 해결됐다(`/_expo/...` → `./_expo/...`).
+- 다른 방법: 사용자 정의 프로토콜(`protocol.handle('app', ...)`)로 `dist/`를 서빙(경로 문제를 근본적으로 피하지만 코드가 늘고 명세의 `loadFile`과 달라짐). react-native-windows/macos로 네이티브 데스크톱 앱(Electron 없이, 공고 구조와 다름). 화면 상태를 boolean 여러 개 대신 `loading | loaded | error` 유니온으로 둔 것은 "오류인데 목록도 보이는" 모순 상태를 타입으로 막기 위해서다.
+- CSP 판단: react-native-web은 실행 중에 `<style>`을 만들어 스타일을 넣으므로 `style-src 'unsafe-inline'`이 필요하다. `script-src`는 `'self'`로 유지했다(스크립트 주입이 스타일 주입보다 훨씬 위험). 개발 모드 hot reload(`ws://localhost:8081`)는 배포용 CSP를 넓히지 않으려고 막아 두고 Ctrl+R로 새로고침한다.
+- 오류가 나면 볼 곳: 창이 하얗면 `mobile/dist/index.html`이 있는지(메인 로그의 `[window]` 안내, 먼저 `npm run export:web`)와 `<script src>`가 `./`로 시작하는지. "Electron 앱에서 실행해 주세요"가 보이면 preload가 없는 상태(브라우저 단독 실행). 렌더러 콘솔(CSP 위반 포함)은 `npx electron . --enable-logging`으로 터미널에서 본다. 타입은 `mobile/`에서 `npm run typecheck`. Expo 템플릿이 만든 `AGENTS.md`(Expo Router 권장)와 `.claude/settings.json`(Claude 플러그인)은 프로젝트 규칙·승인과 맞지 않아 지웠다.
+
+### [MIG-005] WebSocket 실시간 수신을 메인 프로세스 + IPC로 옮기기 (2026-12-21)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: WPF의 `OrderSocketService` + `MainViewModel.AddOrderIfNew`가 하던 일을 Electron·RN으로 옮긴 것이다. 메인 프로세스가 연결하고 메시지를 검증한 뒤, 통과한 주문만 IPC 이벤트(`webContents.send`)로 화면에 보낸다. 서버 값은 `JSON.parse` 결과를 `unknown`으로 받아 필드를 하나씩 확인한 뒤에야 `Order`로 쓴다(`as Order`는 "믿는" 것이지 검증이 아니다). 잘못된 메시지는 예상되는 일이라 예외 대신 `{ ok: false, reason }` 결과로 돌려준다. 화면 쪽 `useOrders` 훅은 구독 먼저 → GET 순서로 사이에 온 주문을 놓치지 않고, `knownIds` ref로 중복을 거른다. `onOrderCreated`가 해제 함수를 돌려주는 이유는 `useEffect` cleanup에서 리스너를 지우지 않으면 같은 주문을 여러 번 처리하기 때문이다. `types.d.ts`에 메서드를 먼저 추가하자 preload에서 "속성이 없다" 오류가 나서, 공유 타입이 구현 누락을 잡아 주는 것을 직접 봤다.
+- 다른 방법: 렌더러(RN)에서 `new WebSocket`으로 직접 연결(WebSocket에는 CORS가 없어 가능, 코드가 짧지만 통신 코드가 두 곳으로 나뉜다). 검증에 zod 같은 스키마 라이브러리 사용(짧지만 의존성 추가). 상태를 Zustand나 `useReducer`로 관리(화면 하나라 훅으로 충분). 재연결(지수 백오프)은 명세 밖이라 넣지 않았다.
+- 오류가 나면 볼 곳: 메인 터미널의 `[socket] 연결됨`(없으면 서버 확인), `[socket] 메시지를 건너뜀: (사유)`(정상 주문이 걸러지면 사유와 서버가 보낸 값 비교), `[socket] 연결 끊김`(재연결 없음, 앱 재실행). 렌더러 콘솔의 `[order] 중복 주문 #N 무시`는 `npx electron . --enable-logging`으로 터미널에서 본다.
+
+### [MIG-006] 이관 분석 문서 쓰기 (2026-12-21)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 이관은 코드를 옮기는 것만이 아니라 "무엇을 옮기고 무엇을 남겼는지, 왜 그 순서인지"를 설명할 수 있어야 한다. 기능 ID별 표로 정리하니 이관하지 않은 부분(필터·상세, 상태 변경, 재연결)이 빠짐없이 드러났다. 가장 중요한 구조 차이는 스레드다. WPF는 백그라운드 수신 스레드 → `Dispatcher` → UI 스레드, Electron은 각 프로세스가 단일 스레드 이벤트 루프라 `Dispatcher`가 없고 대신 프로세스 경계를 IPC로 넘는다. 순서 원칙은 "읽기 → 쓰기, 기능 단위로 하나씩 교체(스트랭글러 방식)": 서버에 쓰지 않는 기능부터 옮기면 실패해도 데이터가 망가지지 않고, 두 앱을 같은 서버로 나란히 비교할 수 있다. 쓰면서 목업 서버에 상태 변경 API가 없다는 것(WPF 상태 변경은 앱 메모리에서만 반영)을 확인했고, 이것이 공존 기간의 위험(신규 앱 상태가 오래된 값)으로 이어졌다.
+- 다른 방법: 한 번에 전체를 바꾸는 빅뱅 전환(공존 위험은 없지만 실패하면 되돌리기 어렵다). 화면 단위가 아니라 계층 단위로 옮기기(먼저 서버 통신만 공용 모듈로 빼기 등, WPF·Electron 언어가 달라 이 프로젝트에선 어렵다).
+- 오류가 나면 볼 곳: 문서 주장이 코드와 어긋나면 표에 적은 파일·함수 이름과 커밋 해시로 찾아 확인한다. MIG-007을 하면 1절 PRT 두 행과 3절 영수증 위험 행을 고친다.
+
+### [MIG-007] 영수증 ESC/POS + CP949를 TypeScript로 옮기기 (2026-12-21)
+> 초안. 내 말로 고쳐 쓸 것.
+- 왜 필요한가: 공고의 "프린터 기능 이관"에 해당한다. WPF `ReceiptService`를 메인 프로세스 TS로 옮기고 화면은 IPC로 호출만 한다. 정답이 분명한 이관이다: 같은 주문이면 바이트가 같아야 한다. 맞추면서 배운 것: (1) Node `Buffer`는 C# `byte[]`, 조각을 모아 `Buffer.concat`은 `MemoryStream`과 같은 역할. (2) Node 기본 `TextEncoder`는 UTF-8만 되어 CP949는 `iconv-lite`가 필요했다. (3) 오른쪽 정렬 폭은 `string.length`(UTF-16 글자 수)가 아니라 CP949 바이트 수로 계산해야 한다("바닐라라떼"는 5글자지만 10칸). (4) 작은 형식 차이도 바이트를 바꾼다: 시각(로컬, 두 자리 채움), 천 단위 쉼표, 주문번호(WPF는 int로 바꿔 찍음). (5) 렌더러가 보낸 주문도 메인에서 다시 검증한다. id가 파일 이름에 들어가므로 숫자만 허용하는 검증이 `../` 경로 조작도 막는다.
+- 다른 방법: 화면은 주문 ID만 보내고 메인이 서버에서 다시 조회(더 안전, 요청 1회 추가). ESC/POS 라이브러리(`escpos` 등)는 프린터 연결까지 포함하고 바이트를 세밀하게 통제하기 어렵다. 시각 형식을 `toLocaleString`·date-fns로(로캘 따라 결과가 바뀔 수 있어 직접 조립). 레이아웃을 한 곳(예: 템플릿 JSON)에 두고 두 앱이 읽게 하면 중복이 줄지만 이번 범위를 넘는다.
+- 오류가 나면 볼 곳: 바이트가 다르면 `Format-Hex`로 두 파일을 열어 처음 달라지는 위치를 본다. 시각 줄이면 타임존, 메뉴 줄이면 공백 수(폭 계산), 한글이면 인코딩. 화면에 빨간 문구가 뜨면 메인에서 던진 오류(`Error invoking remote method 'receipt:save': ...`), 메인 터미널의 `[receipt] 저장:` 로그.
