@@ -3,7 +3,8 @@
 `/end`가 덮어쓰고, 다음 `/start`가 읽는다. 새 대화에서도 여기서 이어간다.
 
 - 날짜: 2026-12-21
-- 마지막 작업: README 작성(`README.md`), 브랜치 `feature/DOCS-readme`
+- 마지막 작업: MIG-002 수정(리뷰 지적 반영) — Electron `getOrders()`가 `GET /orders` 응답도 `validateOrder`로 검증(배열 아니면 조회 실패, 잘못된 주문만 건너뜀, WPF `OrderApiClient`와 같은 규칙). 명세 v0.6(처리 문구만, 완료 기준 그대로). README 실행 방법을 한 줄씩으로(PowerShell 5.1 `&&` 미지원). 브랜치 `feature/MIG-002-fix`. verifier 1회 합격, 사람 확인 완료, end-check.sh 성공. 머지 후 develop → main PR을 한 번 더 만든다.
+- 그 전 작업: README 작성(`README.md`), 브랜치 `feature/DOCS-readme`(PR #19), develop → main 반영(PR #20)
 - 상태: 완료. 구성: 소개(개인 프로젝트·ESC/POS 바이트까지·AI 활용) → 두 화면 캡처 → 기술 스택 → mermaid 구조도 → 기능 표(45개 재확인 링크) → 이관 요약 → 문제 해결 사례 3개(CORS→IPC, CP949, 영수증 바이트 일치) → 실행 방법 → 개발 방식과 AI 활용 → 한계 → 문서 목록. verifier 1회차 실패(이관 범위를 넓게 읽히게 쓴 2곳) → 수정 → 2회차 합격. 사람 확인 완료. 회사명·개인정보 없음. end-check.sh 성공.
 - 다음 작업: 이력서(ORDER.md 12-23 세 번째 항목), 12-24 최종 검토 후 지원. 시작 전에 `feature/DOCS-readme`를 develop으로 PR·머지하고, 제출용으로 develop → main PR도 필요하다(git 규칙: main은 제출용). 이력서는 저장소 밖 작업이라 /start 흐름이 맞지 않으면 그냥 대화로 진행해도 된다.
 - 막힌 점: 없음
@@ -11,7 +12,8 @@
 - 작업 환경: 회사는 Windows, 집은 macOS. macOS에서는 WPF를 빌드·실행할 수 없다(`build.sh`가 SKIP). MIG(Electron·Expo·TS)와 서버는 macOS에서 그대로 된다. macOS에서 처음 받으면 `server/`, `electron/`, `mobile/` 각각 `npm install`(electron은 iconv-lite 추가됨). WPF 확인과 README용 WPF 캡처는 Windows에서.
 
 ## 남은 일정 (12-21 기준, 예정보다 이틀 앞섬)
-- 남은 것: 이력서, develop → main 머지(제출용), 12-24 최종 검토 후 지원. README는 12-21에 끝냈다.
+- 남은 것: MIG-002 수정 머지 후 develop → main 반영, 이력서, 12-24 최종 검토 후 지원. README는 12-21에 끝냈다.
+- 리뷰에서 받은 나머지 제안: (1) 머지된 원격 `feature/*` 브랜치 정리 — 사람이 GitHub에서(AI는 `git push` 금지). 설정 "Automatically delete head branches"를 켜면 이후 자동. 로컬 브랜치는 `git branch -d`로 정리 가능(머지된 것만 지워짐). (2) 학습 로그를 자기 말로 다시 쓰기 — RT-001(Dispatcher), RT-002(재연결·백오프), RT-003(중복 방지), PRT-002(CP949), MIG-002(CORS→IPC) 다섯 개. 사람이 직접 한다.
 - 이력서 메모: 개인 프로젝트임을 밝힌다. "프린터 연동"이 아니라 "ESC/POS 출력 데이터 생성". 근거로 쓸 수치·사실: 기능 16개(WPF 9, 이관 7), 완료 기준 45개 재확인, chaos 모드(중복·깨진 JSON·필드 누락)에서 두 앱 목록 일치, 두 앱 영수증 바이트 일치, 재연결·누락 동기화. 면접 설명 자료는 `docs/migration-analysis.md`와 README "문제 해결 사례". 사용자의 RN(Expo)·TS 실무 경험이 주된 근거이고 이 프로젝트는 공고 스택으로 직접 이관해 본 증거.
 - 배경: 지원 공고가 TS, "Electron 기반 React Native", WPF 기능 이관(Socket·프린터), 기존 앱 분석을 요구한다. 사용자는 RN(Expo)·TS 실무 경험이 있고(이력서 주된 근거), 이 프로젝트는 "공고 스택으로 직접 이관해 본 증거". 이력서에는 개인 프로젝트임을 밝히고 "프린터 연동"이 아니라 "ESC/POS 출력 데이터 생성"으로 쓴다. 면접용 이관 설명 자료는 `docs/migration-analysis.md`.
 

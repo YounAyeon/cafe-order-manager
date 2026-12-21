@@ -91,6 +91,7 @@ stateDiagram-v2
 - 흐름: `renderer.js` `window.orderApi.getOrders()` → `preload.js` `ipcRenderer.invoke('orders:get')` → `main.js` `ipcMain.handle` → Node `fetch(GET /orders, 5초 타임아웃)` → 주문 배열을 돌려줌.
 - 조회를 메인 프로세스에서 하는 이유: 렌더러는 `file://` 출처라 `http://localhost:4000`으로 직접 `fetch`하면 CORS에 막힌다(서버에 CORS 헤더 없음, 서버는 바꾸지 않음). Node `fetch`에는 CORS가 없다.
 - preload는 `contextBridge`로 `getOrders` 하나만 공개한다(`ipcRenderer` 전체를 넘기지 않음).
+- 응답 검증(v0.6): `getOrders()`가 응답을 `unknown`으로 받아 배열인지 확인하고(아니면 조회 실패), 주문마다 `validateOrder`(MIG-005)로 검증해 잘못된 것만 건너뛴다(`[orders] 주문을 건너뜀:` 로그). WPF `OrderApiClient`와 같은 규칙.
 - 렌더러: `createdAt` 내림차순 정렬, 대표 메뉴 "X 외 N", 상태 한글(WPF와 같은 규칙). 서버 문자열은 `textContent`로만 넣는다. 0건이면 "들어온 주문이 없습니다", 조회 실패면 빨간 오류 문구(앱은 계속 실행).
 - 화면은 앱 시작 때 한 번만 조회한다. 새 주문 반영은 MIG-005(아래 "실시간 수신" 참고).
 
