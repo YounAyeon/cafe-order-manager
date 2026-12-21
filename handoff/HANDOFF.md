@@ -3,15 +3,16 @@
 `/end`가 덮어쓰고, 다음 `/start`가 읽는다. 새 대화에서도 여기서 이어간다.
 
 - 날짜: 2026-12-21
-- 마지막 작업: 전체 기능 테스트(`docs/test-report.md`, README용 캡처 `docs/images/` 3장), 브랜치 `feature/DOCS-test`
-- 상태: 완료. 명세의 체크된 완료 기준 45개(ORD 9, RT 9, PRT 4, MIG 23) 모두 통과, 실패 0. 자동 확인(UI 자동화·CDP·서버 로그·`fc /b`) + ORD 7개는 사람이 직접 확인. verifier 합격(권장 3건 반영). 코드·명세 변경 없음. end-check.sh 성공.
-- 다음 작업: README(ORDER.md 12-23 두 번째 항목). 시작 전에 `feature/DOCS-test`를 develop으로 PR·머지한다(base가 develop인지 확인). README는 기능 ID가 없으므로 `[DOCS]`로 진행.
+- 마지막 작업: README 작성(`README.md`), 브랜치 `feature/DOCS-readme`
+- 상태: 완료. 구성: 소개(개인 프로젝트·ESC/POS 바이트까지·AI 활용) → 두 화면 캡처 → 기술 스택 → mermaid 구조도 → 기능 표(45개 재확인 링크) → 이관 요약 → 문제 해결 사례 3개(CORS→IPC, CP949, 영수증 바이트 일치) → 실행 방법 → 개발 방식과 AI 활용 → 한계 → 문서 목록. verifier 1회차 실패(이관 범위를 넓게 읽히게 쓴 2곳) → 수정 → 2회차 합격. 사람 확인 완료. 회사명·개인정보 없음. end-check.sh 성공.
+- 다음 작업: 이력서(ORDER.md 12-23 세 번째 항목), 12-24 최종 검토 후 지원. 시작 전에 `feature/DOCS-readme`를 develop으로 PR·머지하고, 제출용으로 develop → main PR도 필요하다(git 규칙: main은 제출용). 이력서는 저장소 밖 작업이라 /start 흐름이 맞지 않으면 그냥 대화로 진행해도 된다.
 - 막힌 점: 없음
 - 진행 원칙: 응답은 한국어로 한다(사용자 지시, 프로젝트 끝까지). 문체는 담백하게, 결론부터.
 - 작업 환경: 회사는 Windows, 집은 macOS. macOS에서는 WPF를 빌드·실행할 수 없다(`build.sh`가 SKIP). MIG(Electron·Expo·TS)와 서버는 macOS에서 그대로 된다. macOS에서 처음 받으면 `server/`, `electron/`, `mobile/` 각각 `npm install`(electron은 iconv-lite 추가됨). WPF 확인과 README용 WPF 캡처는 Windows에서.
 
 ## 남은 일정 (12-21 기준, 예정보다 이틀 앞섬)
-- 남은 것: README(구조도, 기능 표, 문제 해결 사례, 실행 화면, AI 활용), 이력서, 12-24 최종 검토 후 지원. README는 12-22에 앞당겨 할 수 있다. 12-23 오후는 이력서와 최종 점검용으로 비워 둔다.
+- 남은 것: 이력서, develop → main 머지(제출용), 12-24 최종 검토 후 지원. README는 12-21에 끝냈다.
+- 이력서 메모: 개인 프로젝트임을 밝힌다. "프린터 연동"이 아니라 "ESC/POS 출력 데이터 생성". 근거로 쓸 수치·사실: 기능 16개(WPF 9, 이관 7), 완료 기준 45개 재확인, chaos 모드(중복·깨진 JSON·필드 누락)에서 두 앱 목록 일치, 두 앱 영수증 바이트 일치, 재연결·누락 동기화. 면접 설명 자료는 `docs/migration-analysis.md`와 README "문제 해결 사례". 사용자의 RN(Expo)·TS 실무 경험이 주된 근거이고 이 프로젝트는 공고 스택으로 직접 이관해 본 증거.
 - 배경: 지원 공고가 TS, "Electron 기반 React Native", WPF 기능 이관(Socket·프린터), 기존 앱 분석을 요구한다. 사용자는 RN(Expo)·TS 실무 경험이 있고(이력서 주된 근거), 이 프로젝트는 "공고 스택으로 직접 이관해 본 증거". 이력서에는 개인 프로젝트임을 밝히고 "프린터 연동"이 아니라 "ESC/POS 출력 데이터 생성"으로 쓴다. 면접용 이관 설명 자료는 `docs/migration-analysis.md`.
 
 ## 실행 방법
@@ -21,11 +22,9 @@
 - 실시간 확인: 서버 `node index.js --chaos --auto`. 서버를 Electron보다 먼저 켠다(재연결 없음).
 - 영수증 비교: 서버를 새로 켠 뒤(주문 시각이 서버 시작 기준) 두 앱에서 같은 주문 생성 → 저장소 루트에서 `fc.exe /b wpf-app\CafeOrderManager\bin\Debug\output\receipt-1022.bin electron\output\receipt-1022.bin`.
 
-## README 준비
-- 사용할 캡처(개인정보 없음 확인됨): `docs/images/wpf-main.png`(WPF 메인, 연결됨), `electron-rn-main.png`(Electron 안 RN 화면, 접수·완료에만 [영수증]), `wpf-electron-side-by-side.png`(같은 시점 두 화면). 영수증 hex는 이미지 대신 `test-report.md` PRT-001 행이나 `Format-Hex` 텍스트 블록으로.
-- 새로 찍을 때 주의: Electron 화면의 영수증 저장 문구에 `C:\Users\<이름>\...` 경로가 나온다. 저장 전 화면을 찍거나 잘라 낸다. 가려진 창은 `CopyFromScreen` 대신 `PrintWindow`로.
-- 문제 해결 사례 후보: CORS → IPC(MIG-002), CP949 vs UTF-8(PRT-002), 재연결·누락 동기화(RT-002), 바이트 일치를 위한 형식 맞추기(MIG-007).
-- 근거 문서: 기능 표 → `03-feature-spec.md`, 테스트 → `test-report.md`, 이관 → `migration-analysis.md`, 구조도 → `architecture.md`의 mermaid. AI 활용은 git 규칙상 커밋 트레일러 대신 README에 밝힌다(하네스: AGENTS.md, /start·/impl·/end, verifier).
+## README 메모
+- README를 고칠 때: 이관 범위는 `migration-analysis.md` 1절과 맞춘다(목록 표시만 이관, 필터·상세·상태 변경·재연결은 남김). "읽기 전용" 대신 "서버 데이터를 바꾸지 않는 기능"(영수증은 로컬 파일을 씀). 공개 저장소라 지원 회사 이름은 넣지 않는다.
+- 캡처를 새로 찍을 때: Electron 화면의 영수증 저장 문구에 `C:\Users\<이름>\...` 경로가 나온다. 저장 전 화면을 찍거나 잘라 낸다. 가려진 창은 `CopyFromScreen` 대신 `PrintWindow`로.
 
 ## 메모
 - MIG-004: Expo SDK 58, React 19.3, RN 0.88, `mobile/`의 TypeScript는 6.0.x(템플릿), `electron/`은 7.1.2. Electron 45.8.2에 Node 24.24.0 내장.
