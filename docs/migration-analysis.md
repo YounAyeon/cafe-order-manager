@@ -1,6 +1,6 @@
 # 이관 분석: WPF → Electron + React Native(TypeScript)
 
-WPF 주문접수 앱(`wpf-app/`)의 주문 목록 화면을 Electron + React Native(Expo web) + TypeScript(`electron/`, `mobile/`)로 옮기면서 판단한 내용을 정리한다. 기준: `docs/spec/03-feature-spec.md` v0.5, MIG-001~005 완료 시점(2026-12-21).
+WPF 주문접수 앱(`wpf-app/`)의 주문 목록 화면을 Electron + React Native(Expo web) + TypeScript(`electron/`, `mobile/`)로 옮기면서 판단한 내용을 정리한다. 기준: `docs/spec/03-feature-spec.md` v0.5, MIG-001~005 완료 시점(2026-12-21). PRT 행과 영수증 위험 행은 MIG-007 완료 후 갱신.
 
 ## 1. 기능별 이관 현황
 
@@ -13,8 +13,8 @@ WPF 주문접수 앱(`wpf-app/`)의 주문 목록 화면을 Electron + React Nat
 | RT-002 재연결과 누락 주문 동기화 | 일부 | 앱 시작 때 GET 한 번(`useOrders`, 구독 먼저 → GET) | 자동 재연결(1·2·4·8·16·30초)과 `since=` 동기화는 옮기지 않았다(MIG-005 명세 밖). 서버가 끊기면 신규 앱은 다시 실행해야 하고, 재실행 시 전체 GET으로 목록이 맞춰진다. 옮긴다면 메인 프로세스에 백오프 루프와 마지막 주문 시각을 두고, 연결 상태를 IPC 이벤트로 화면에 보낸다(WPF `OrderSocketService`와 같은 자리) |
 | RT-003 중복 주문 방지 | 함 | `useOrders.ts`의 `knownIds`(ref, ID 집합) — 소켓 주문과 GET 결과 모두 거름 | 없음 |
 | RT-004 잘못된 메시지 처리 | 함 | `electron/src/orderMessage.ts` `parseOrderMessage` / `validateOrder`(WPF `OrderDto.Validate`와 같은 규칙), `main.ts` 메시지 단위 안전망 `try/catch` | 없음. 연결 단위 안전망(재연결 루프 유지)은 재연결이 없어 해당 없음 |
-| PRT-001 영수증 ESC/POS 데이터 생성 | MIG-007 예정 | (예정) Electron 메인 프로세스(TS)에서 바이트 생성, 화면은 IPC 호출만 | MIG-007은 선택 항목이다. 하지 않으면 영수증은 WPF에만 남는다. 완료 기준은 WPF와 바이트 단위로 같은 파일 |
-| PRT-002 한글 인코딩(CP949) | MIG-007 예정 | (예정) 메인 프로세스. Node 기본 `TextEncoder`는 UTF-8만 지원하므로 CP949 변환 방법을 따로 정해야 한다 | PRT-001과 같음 |
+| PRT-001 영수증 ESC/POS 데이터 생성 | 함 | `electron/src/receipt.ts` `buildReceipt` / `saveReceipt`, 명령 바이트 `electron/src/escPos.ts` → `main.ts` `ipcMain.handle('receipt:save')`(렌더러 입력 재검증, 접수·완료만) → `preload.ts` `saveReceipt` → `OrderList.tsx` [영수증] 버튼. 저장 `electron/output/receipt-<번호>.bin` (MIG-007) | 없음. 같은 주문으로 WPF와 바이트 단위로 같음을 `fc /b`로 확인(#1022·#1023 화면 버튼, #1024 메뉴 2개·합계 14,500) |
+| PRT-002 한글 인코딩(CP949) | 함 | `receipt.ts` — `iconv-lite`로 CP949 인코딩(Node 기본 `TextEncoder`는 UTF-8만 지원), 오른쪽 정렬 폭은 CP949 바이트 수 | 없음. 확인하지 않은 차이: CP949에 없는 글자의 대체 문자, 소수 금액 반올림(서버 가격은 정수) |
 
 ## 2. 구조 비교
 
@@ -55,7 +55,7 @@ WPF 주문접수 앱(`wpf-app/`)의 주문 목록 화면을 Electron + React Nat
 | 신규 앱의 상태 표시가 오래된 값으로 남음 | 지금 목업 서버에는 상태 변경 API가 없고(`server/index.js`의 라우트는 `GET /orders`, `POST /orders`, 테스트용 `POST /ws/disconnect`) WPF의 상태 변경도 앱 메모리에서만 반영된다(`MainViewModel.ChangeSelectedStatus` → `Order.ChangeStatus`). 신규 앱은 시작 시 GET 값만 보여 준다. 운영 전환 전에 상태 변경 이벤트(예: `order.updated`)를 서버 계약에 추가해야 한다 |
 | 서버 메시지 형식 변경이 한쪽에만 반영 | 검증 규칙이 C#(`OrderDto.Validate`)과 TS(`validateOrder`) 두 곳에 있다. 같은 잘못된 메시지 목록(서버 chaos 모드의 `INVALID_CASES`)으로 두 앱을 함께 확인하고, 형식을 바꿀 때는 두 파일을 같은 PR에서 고친다 |
 | 연결이 끊겼을 때 동작 차이 | WPF는 자동 재연결 + 누락 동기화, 신규 앱은 재연결 없음. 공존 기간에는 WPF가 주 화면이고, 신규 앱은 서버 재시작 뒤 다시 실행하도록 안내한다. 운영 전환 전 RT-002 이관이 필요하다 |
-| 영수증이 앱마다 다르게 출력 | MIG-007을 하면 같은 주문으로 두 앱의 바이트 파일을 비교한다. 다르면 신규 앱 영수증은 쓰지 않는다 |
+| 영수증이 앱마다 다르게 출력 | 레이아웃 코드가 C#(`ReceiptService`)과 TS(`receipt.ts`) 두 곳에 있다. MIG-007에서 같은 주문 3건의 바이트가 같음을 확인했다. 레이아웃을 바꿀 때는 두 파일을 같은 PR에서 고치고 `fc /b`로 다시 비교한다. 다르면 신규 앱 영수증은 쓰지 않는다 |
 | 한쪽만 고친 버그 | 기능 ID를 공유하고(WPF ORD·RT·PRT ↔ MIG), 이 문서 1절의 표로 대응 위치를 찾는다 |
 
 ## 4. 이관하면서 직접 겪은 문제

@@ -6,11 +6,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, ipcMain } from 'electron';
-import { parseOrderMessage } from './orderMessage';
+import { parseOrderMessage, validateOrder } from './orderMessage';
+import { saveReceipt } from './receipt';
 
 const API_BASE_URL = 'http://localhost:4000';
 const WS_URL = 'ws://localhost:4000/ws';
 const REQUEST_TIMEOUT_MS = 5000;
+// 영수증 저장 위치 (MIG-007): __dirname = electron/dist → electron/output. git에서 제외(.gitignore output/).
+const RECEIPT_OUTPUT_DIR = path.join(__dirname, '..', 'output');
 
 // 렌더러의 window.orderApi.getOrders() → preload의 ipcRenderer.invoke('orders:get') → 여기.
 // 여기서 던진 오류는 렌더러의 invoke가 reject되는 것으로 전달된다(앱은 종료되지 않는다).
@@ -75,6 +78,22 @@ app.whenReady().then(() => {
       console.error('[orders] 주문 목록을 가져오지 못함:', message);
       throw err;
     }
+  });
+
+  // 영수증 생성 (MIG-007). 화면은 window.orderApi.saveReceipt(order)로 호출만 하고, 바이트 생성·저장은 여기서 한다.
+  // 렌더러가 보낸 값도 믿지 않는다: 주문 모양을 다시 검증한다. id가 파일 이름에 들어가므로
+  // 숫자만 허용하는 검증이 "../" 같은 경로 조작도 막는다.
+  ipcMain.handle('receipt:save', (_event, order: unknown): string => {
+    const reason = validateOrder(order);
+    if (reason) throw new Error(`영수증을 만들 수 없는 주문: ${reason}`);
+    const valid = order as Order;
+    // WPF ReceiptCommand와 같은 조건: 접수·완료 주문만
+    if (valid.status !== 'Accepted' && valid.status !== 'Completed') {
+      throw new Error(`접수·완료 주문만 영수증을 만들 수 있습니다: #${valid.id} ${valid.status}`);
+    }
+    const filePath = saveReceipt(valid, RECEIPT_OUTPUT_DIR);
+    console.log(`[receipt] 저장: ${filePath}`);
+    return filePath;
   });
 
   createWindow();
