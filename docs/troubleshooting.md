@@ -13,6 +13,12 @@ README의 "문제 해결 사례"와 면접 답변의 재료가 된다. 직접 �
 
 ---
 
+### [MIG-003] `npx tsc`가 "This is not the tsc command you are looking for"
+- 문제: `npm install --save-dev typescript`가 네트워크 끊김(`ECONNRESET`)으로 실패했는데, 이어서 실행한 `npx tsc --version`이 엉뚱한 `tsc@2.0.4` 패키지를 내려받으려 했다.
+- 원인: `npx`는 로컬 `node_modules/.bin`에 명령이 없으면 같은 이름의 npm 패키지를 찾아 설치한다. TypeScript 컴파일러의 패키지 이름은 `typescript`이고, `tsc`라는 이름의 패키지는 전혀 다른(지원 종료된) 것이다. 설치가 실패해 로컬에 `tsc`가 없었기 때문에 생긴 일이다.
+- 해결: `npm install --save-dev typescript`를 다시 실행해 설치했다(네트워크 끊김은 일시적). 이후 `npx tsc`는 로컬 TypeScript를 쓴다. `end-check.sh`에서는 `npx --no-install tsc`로 써서, 설치가 안 된 상태면 다른 패키지를 받지 않고 바로 실패하게 했다.
+- 배운 점: `npx 명령`은 "로컬에 없으면 인터넷에서 받아 실행"이다. 설치 실패 뒤에는 `npx`를 쓰기 전에 설치부터 확인한다.
+
 ### [PRT-002] UTF-8로 만든 영수증의 한글이 CP949 프린터에서 깨짐
 - 문제: PRT-001에서 UTF-8로 만든 `receipt-1023.bin`을 CP949로 읽으면(국내 영수증 프린터가 하는 일) 한글이 깨진다. `주문` → `二쇰Ц`, `카페라떼` → `移댄럹?쇰뼹`, `합계` → `?⑷퀎`. 영문과 숫자는 그대로 나온다.
 - 원인: 같은 글자도 인코딩마다 바이트가 다르다. `주문`은 UTF-8로 `EC A3 BC EB AC B8`(한 글자 3바이트), CP949로 `C1 D6 B9 AE`(한 글자 2바이트)다. 프린터는 받은 바이트를 CP949 표에서 찾기 때문에 UTF-8 바이트를 엉뚱한 글자로 찍는다. 영문·숫자는 두 인코딩 모두 ASCII와 같아서 멀쩡하다.

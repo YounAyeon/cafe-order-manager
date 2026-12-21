@@ -8,6 +8,15 @@ if [ -z "$SLN" ]; then
   exit 0
 fi
 
+# .NET Framework 4.8 WPF는 Windows에서만 빌드된다. macOS·Linux에서는 건너뛰고 알린다.
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) ;;
+  *)
+    echo "SKIP: $(uname -s)에서는 WPF(.NET Framework)를 빌드할 수 없습니다. WPF를 바꿨다면 Windows에서 빌드해 확인하세요."
+    exit 0
+    ;;
+esac
+
 VSWHERE="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
 if command -v msbuild >/dev/null; then
   MSBUILD=msbuild

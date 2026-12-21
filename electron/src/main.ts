@@ -2,23 +2,25 @@
 // Node 쪽에서 실행되며 창(BrowserWindow)을 만들고 index.html(렌더러)을 연다.
 // 주문 목록 조회(MIG-002)는 메인 프로세스가 하고 IPC로 렌더러에 넘긴다.
 // 렌더러(file://)에서 서버(http://localhost:4000)로 fetch하면 출처가 달라 CORS에 막히기 때문이다.
-const path = require('node:path');
-const { app, BrowserWindow, ipcMain } = require('electron');
+// TypeScript 전환(MIG-003): src/main.ts → dist/main.js. 타입은 src/types.d.ts.
+import path from 'node:path';
+import { app, BrowserWindow, ipcMain } from 'electron';
 
 const API_BASE_URL = 'http://localhost:4000';
 const REQUEST_TIMEOUT_MS = 5000;
 
 // 렌더러의 window.orderApi.getOrders() → preload의 ipcRenderer.invoke('orders:get') → 여기.
 // 여기서 던진 오류는 렌더러의 invoke가 reject되는 것으로 전달된다(앱은 종료되지 않는다).
-async function getOrders() {
+async function getOrders(): Promise<Order[]> {
   const res = await fetch(`${API_BASE_URL}/orders`, {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`GET /orders 실패: HTTP ${res.status}`);
-  return res.json();
+  // res.json()은 any를 돌려준다. 서버가 Order[] 모양으로 준다고 믿는 지점(검증은 하지 않음).
+  return (await res.json()) as Order[];
 }
 
-function createWindow() {
+function createWindow(): void {
   const win = new BrowserWindow({
     width: 900,
     height: 640,
@@ -30,19 +32,23 @@ function createWindow() {
       // nodeIntegration: 렌더러에서 require, fs 같은 Node 기능을 쓰지 못하게 한다.
       nodeIntegration: false,
       // preload: 렌더러보다 먼저 실행되어 contextBridge로 필요한 함수(getOrders)만 공개한다.
+      // __dirname은 컴파일된 dist/ 폴더다.
       preload: path.join(__dirname, 'preload.js'),
     },
   });
 
-  win.loadFile(path.join(__dirname, 'index.html'));
+  // index.html은 electron/ 루트에 있다(dist/의 한 단계 위).
+  win.loadFile(path.join(__dirname, '..', 'index.html'));
 }
 
 app.whenReady().then(() => {
-  ipcMain.handle('orders:get', async () => {
+  ipcMain.handle('orders:get', async (): Promise<Order[]> => {
     try {
       return await getOrders();
     } catch (err) {
-      console.error('[orders] 주문 목록을 가져오지 못함:', err.message);
+      // strict에서 catch의 err는 unknown이다. Error인지 확인한 뒤 message를 읽는다.
+      const message = err instanceof Error ? err.message : String(err);
+      console.error('[orders] 주문 목록을 가져오지 못함:', message);
       throw err;
     }
   });

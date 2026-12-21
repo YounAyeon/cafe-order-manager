@@ -8,6 +8,8 @@ packages/
 
 # Node
 node_modules/
+# TypeScript 컴파일 결과 (electron/dist 등, MIG-003)
+dist/
 
 # 비밀값
 .env
