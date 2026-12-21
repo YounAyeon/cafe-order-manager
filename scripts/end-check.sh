@@ -22,6 +22,12 @@ if [ -f electron/tsconfig.json ]; then
   (cd electron && npx --no-install tsc --noEmit) || exit 1
 fi
 
+if [ -f mobile/tsconfig.json ]; then
+  echo
+  echo "== RN(mobile) 타입 검사 (MIG-004) =="
+  (cd mobile && npx --no-install tsc --noEmit) || exit 1
+fi
+
 echo
 echo "== 기능명세 변경 (완료 기준을 고치지 않았는지 확인) =="
 git diff --stat -- docs/spec || true

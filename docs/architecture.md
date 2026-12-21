@@ -18,8 +18,8 @@ flowchart LR
   WS -->|실시간 주문| S1
   REST -->|누락 주문 동기화| S1
   S2 -->|ESC/POS 바이트| F["output/receipt-*.bin"]
-  subgraph EL["electron/ (MIG)"]
-    EM["메인 프로세스<br/>main.js"] -->|IPC orders:get<br/>preload.js| ER["렌더러<br/>index.html + renderer.js"]
+  subgraph EL["electron/ + mobile/ (MIG, TypeScript)"]
+    EM["메인 프로세스<br/>electron/src/main.ts"] -->|IPC orders:get<br/>preload.ts| ER["렌더러: RN 화면<br/>mobile/ (Expo web)"]
   end
   REST -->|GET /orders| EM
 ```
@@ -94,5 +94,13 @@ stateDiagram-v2
 ## Electron TypeScript (MIG-003)
 - 소스는 `electron/src/*.ts`, `tsc`(strict)가 `electron/dist/*.js`로 컴파일한다. `npm start` = `tsc && electron .`, `package.json`의 `main`은 `dist/main.js`. `dist/`는 git 제외.
 - 공유 타입은 `src/types.d.ts`(전역 선언): `Order`, `OrderItem`, `OrderStatus`, `OrderApi`, `Window.orderApi`. 메인·preload는 `import`를 쓰는 모듈, 렌더러는 `<script>`로 읽는 스크립트라 `import` 없이 전역 타입을 쓴다.
-- 경로: 메인이 `dist/`에서 실행되므로 `index.html`은 `path.join(__dirname, '..', 'index.html')`, preload는 `dist/preload.js`.
+- 경로: 메인이 `dist/`에서 실행되므로 preload는 `dist/preload.js`.
+
+## RN 화면을 Electron 안에서 실행 (MIG-004)
+- 화면은 `mobile/`(Expo SDK 58, TypeScript)의 React Native 앱이고, react-native-web이 DOM으로 그린다. MIG-002·003의 `electron/index.html`·`renderer.ts`는 이것으로 대체되어 지웠다.
+- 실행 순서: `mobile/`에서 `npm run export:web`(→ `mobile/dist/`) → `electron/`에서 `npm start`(→ `loadFile(mobile/dist/index.html)`). 개발 중에는 `mobile/`에서 `npm run web`(8081) + `electron/`에서 `npm run dev`(→ `loadURL(http://localhost:8081)`, 실행 인자 `--renderer-url=`).
+- `file://` 경로: `app.json`의 `experiments.baseUrl: "."`로 export 결과의 자원 경로가 `./_expo/...`(상대 경로)가 된다.
+- CSP: `mobile/public/index.html`(Expo HTML 템플릿)의 메타 태그. `script-src 'self'`, `style-src 'self' 'unsafe-inline'`(react-native-web의 런타임 `<style>` 주입과 리셋 스타일), `connect-src ws://localhost:4000`(MIG-005). 개발 모드의 Expo hot reload(`ws://localhost:8081`)는 막혀 있어 Ctrl+R로 새로고침한다(사람 결정: 배포용 CSP를 넓히지 않음).
+- 데이터: `window.orderApi.getOrders()`(IPC). 공유 타입은 `mobile/tsconfig.json`이 `../electron/src/types.d.ts`를 include해서 Electron과 같은 원본을 쓴다.
+- 화면 코드: `src/orderFormat.ts`(정렬·대표 메뉴·한글 상태, 순수 함수), `src/OrderList.tsx`(상태 `loading | loaded | error` 유니온, `FlatList`).
 > 구현하면서 실제 구조가 바뀌면 이 문서를 같이 고친다.

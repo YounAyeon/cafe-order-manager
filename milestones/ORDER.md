@@ -31,7 +31,7 @@ PRT-002까지 끝난 뒤에만 시작한다. **12-23 정오까지 끝나지 않�
 - [x] MIG-001: Electron 앱 생성, 빈 창 (12-18 완료)
 - [x] MIG-002: Electron 주문 목록 (GET /orders) (12-18 완료)
 - [x] MIG-003: Electron TypeScript 전환 (12-21 완료)
-- [ ] MIG-004: RN(Expo web) + TS 화면을 Electron 안에서 실행 (**시간 제한 4시간**, 넘기면 중단하고 MIG-002 화면 유지)
+- [x] MIG-004: RN(Expo web) + TS 화면을 Electron 안에서 실행 (12-21 완료, 제한 4시간 중 약 10분 사용)
 - [ ] MIG-005: 실시간 수신 (WebSocket, 중복·깨진 JSON 처리, WPF와 신규 앱 두 화면)
 - [ ] MIG-006: 이관 분석 문서 (`docs/migration-analysis.md`)
 - [ ] MIG-007: 영수증 데이터 생성 이관 (선택, 시간 남으면)

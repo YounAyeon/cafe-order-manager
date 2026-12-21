@@ -3,6 +3,7 @@
 // 주문 목록 조회(MIG-002)는 메인 프로세스가 하고 IPC로 렌더러에 넘긴다.
 // 렌더러(file://)에서 서버(http://localhost:4000)로 fetch하면 출처가 달라 CORS에 막히기 때문이다.
 // TypeScript 전환(MIG-003): src/main.ts → dist/main.js. 타입은 src/types.d.ts.
+import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, ipcMain } from 'electron';
 
@@ -37,8 +38,29 @@ function createWindow(): void {
     },
   });
 
-  // index.html은 electron/ 루트에 있다(dist/의 한 단계 위).
-  win.loadFile(path.join(__dirname, '..', 'index.html'));
+  // 화면은 mobile/의 React Native(Expo web) 앱이다 (MIG-004).
+  // - 개발(`npm run dev`): 실행 인자 --renderer-url=http://localhost:8081 (Expo 개발 서버)을 loadURL로 연다.
+  //   환경 변수 대신 인자를 쓰는 이유: npm 스크립트에서 환경 변수 문법이 Windows(cmd)와 macOS가 달라서.
+  // - 배포용(`npm start`): `npx expo export -p web` 결과(mobile/dist)를 loadFile로 연다.
+  //   app.json의 experiments.baseUrl "."로 자원 경로가 ./_expo/...(상대 경로)라 file://에서도 열린다.
+  const rendererUrl = getRendererUrl();
+  if (rendererUrl) {
+    win.loadURL(rendererUrl);
+  } else {
+    // __dirname = electron/dist → 두 단계 위가 저장소 루트
+    const indexPath = path.join(__dirname, '..', '..', 'mobile', 'dist', 'index.html');
+    if (!fs.existsSync(indexPath)) {
+      console.error(`[window] RN 화면이 없습니다: ${indexPath}\n  먼저 mobile/에서 \`npm run export:web\`을 실행하세요.`);
+    }
+    win.loadFile(indexPath);
+  }
+}
+
+/** --renderer-url=<주소> 인자가 있으면 그 주소, 없으면 undefined */
+function getRendererUrl(): string | undefined {
+  const prefix = '--renderer-url=';
+  const arg = process.argv.find((a) => a.startsWith(prefix));
+  return arg ? arg.slice(prefix.length) : undefined;
 }
 
 app.whenReady().then(() => {

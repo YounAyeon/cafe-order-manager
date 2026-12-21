@@ -118,10 +118,10 @@
 - **처리**: `mobile/`에 Expo(TypeScript) 앱으로 주문 목록 화면을 만든다. 데이터는 Electron preload가 공개한 `window.orderApi`(IPC)로 받는다. 개발 중에는 Electron이 Expo 개발 서버를 `loadURL`로, 배포용은 `npx expo export -p web` 결과를 `loadFile`로 연다
 - **출력**: Electron 창 안의 RN 화면에 MIG-002와 같은 목록(최신순, 대표 메뉴, 한글 상태, 0건·오류 문구)
 - **완료 기준**
-  - [ ] Electron 창 안에서 RN 화면으로 주문 목록이 최신순으로 표시된다 (export 결과를 `loadFile`로 열었을 때)
-  - [ ] 서버가 꺼져 있어도 앱이 종료되지 않고 RN 화면에 오류 문구가 보인다
-  - [ ] `mobile/`에서 `npx tsc --noEmit`이 오류 0건이다
-  - [ ] `contextIsolation`이 true, `nodeIntegration`이 false로 유지된다
+  - [x] Electron 창 안에서 RN 화면으로 주문 목록이 최신순으로 표시된다 (export 결과를 `loadFile`로 열었을 때)
+  - [x] 서버가 꺼져 있어도 앱이 종료되지 않고 RN 화면에 오류 문구가 보인다
+  - [x] `mobile/`에서 `npx tsc --noEmit`이 오류 0건이다
+  - [x] `contextIsolation`이 true, `nodeIntegration`이 false로 유지된다
 - **시간 제한**: 4시간. 넘기면 중단하고 MIG-002 화면을 유지하며, 목표 구조와 막힌 지점을 MIG-006 문서에 적는다
 
 ## MIG-005 실시간 주문 수신 (SCR-001 ③)

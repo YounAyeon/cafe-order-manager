@@ -7,7 +7,8 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "start": "tsc && electron ."
+    "start": "tsc && electron .",
+    "dev": "tsc && electron . --renderer-url=http://localhost:8081"
   },
   "engines": {
     "node": ">=20"
