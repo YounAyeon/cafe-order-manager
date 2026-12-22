@@ -2,7 +2,7 @@ using CafeOrderManager.Models;
 
 namespace CafeOrderManager.Services
 {
-    /// <summary>영수증 ESC/POS 데이터 생성 (PRT-001). ViewModel은 이 인터페이스로 호출만 한다.</summary>
+    /// <summary>영수증 ESC/POS 데이터 생성. ViewModel은 이 인터페이스로 호출만 한다.</summary>
     public interface IReceiptService
     {
         /// <summary>주문 → 영수증 바이트. 파일을 건드리지 않는다.</summary>

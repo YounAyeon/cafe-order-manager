@@ -7,8 +7,8 @@ using CafeOrderManager.Models;
 namespace CafeOrderManager.Services
 {
     /// <summary>
-    /// 주문 → 영수증 레이아웃(가게명, 주문번호, 시각, 메뉴, 합계) → ESC/POS 바이트 (PRT-001).
-    /// 텍스트를 바이트로 바꾸는 인코딩은 생성자로 받는다. 앱에서는 한글 프린터용 CP949를 넘긴다(PRT-002).
+    /// 주문 → 영수증 레이아웃(가게명, 주문번호, 시각, 메뉴, 합계) → ESC/POS 바이트.
+    /// 텍스트를 바이트로 바꾸는 인코딩은 생성자로 받는다. 앱에서는 한글 프린터용 CP949를 넘긴다.
     /// </summary>
     public sealed class ReceiptService : IReceiptService
     {
@@ -90,7 +90,7 @@ namespace CafeOrderManager.Services
 
         /// <summary>
         /// 왼쪽 글자와 오른쪽 글자 사이를 공백으로 채워 한 줄(LineWidth)로 만든다.
-        /// 폭은 글자 수가 아니라 인코딩한 바이트 수로 계산한다(PRT-002).
+        /// 폭은 글자 수가 아니라 인코딩한 바이트 수로 계산한다.
         /// CP949에서 한글은 2바이트, 영문·숫자는 1바이트이고, 영수증 프린터도 한글을 두 칸, 영문을 한 칸으로 찍기 때문이다.
         /// UTF-8(한글 3바이트)로 바꾸면 이 계산은 맞지 않는다.
         /// </summary>

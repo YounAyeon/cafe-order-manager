@@ -6,7 +6,7 @@ using CafeOrderManager.Models;
 
 namespace CafeOrderManager.Services
 {
-    /// <summary>목업 서버 REST API (RT-002 누락 주문 동기화).</summary>
+    /// <summary>목업 서버 REST API. 누락 주문 동기화에 쓴다.</summary>
     public interface IOrderApiClient
     {
         /// <summary>

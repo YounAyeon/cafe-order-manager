@@ -2,10 +2,10 @@
 <html lang="ko">
   <head>
     <meta charset="utf-8" />
-    <!-- MIG-004 CSP: Electron 창 안에서 file://로 열린다.
+    <!-- CSP: Electron 창 안에서 file://로 열린다.
          script-src 'self': 자기 번들(_expo/static/js)만 실행. 인라인 스크립트 금지.
          style-src 'unsafe-inline': react-native-web이 실행 중에 <style>을 만들어 스타일을 넣고, 아래 리셋도 인라인이라 필요하다.
-         connect-src ws://localhost:4000: MIG-005 WebSocket용. GET /orders는 Electron 메인 프로세스가 한다(IPC). -->
+         connect-src ws://localhost:4000: 지금 화면 코드는 쓰지 않는다. WebSocket과 GET /orders는 Electron 메인 프로세스가 한다(IPC). -->
     <meta http-equiv="Content-Security-Policy"
           content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ws://localhost:4000" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
