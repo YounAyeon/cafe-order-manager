@@ -1,4 +1,4 @@
-// 주문 목록 데이터 훅 (MIG-004 조회 + MIG-005 실시간 수신). 화면(OrderList)은 이 훅의 결과만 그린다.
+// 주문 목록 데이터 훅(조회 + 실시간 수신). 화면(OrderList)은 이 훅의 결과만 그린다.
 // WPF로 치면 MainViewModel의 Orders 컬렉션 + OnOrderReceived(AddOrderIfNew) 역할이다.
 import { useEffect, useRef, useState } from 'react';
 import { sortNewestFirst } from './orderFormat';
@@ -28,11 +28,11 @@ export function useOrders(): { orders: Order[]; status: OrdersStatus } {
 
     let disposed = false; // 화면이 사라진 뒤에 도착한 결과는 무시한다
 
-    // 1) 구독을 먼저 시작한다. GET 응답을 기다리는 동안 들어온 주문도 놓치지 않기 위해서다(WPF RT-002와 같은 이유).
+    // 1) 구독을 먼저 시작한다. GET 응답을 기다리는 동안 들어온 주문도 놓치지 않기 위해서다(WPF가 소켓을 먼저 연결하고 동기화하는 것과 같은 이유).
     const unsubscribe = api.onOrderCreated((order) => {
       if (disposed) return;
       if (knownIds.current.has(order.id)) {
-        // 같은 주문이 두 번 오거나(chaos 중복 전송), GET 목록과 겹친 경우 (WPF RT-003과 같은 처리)
+        // 같은 주문이 두 번 오거나(chaos 중복 전송), GET 목록과 겹친 경우 (WPF AddOrderIfNew와 같은 처리)
         console.log(`[order] 중복 주문 #${order.id} 무시`);
         return;
       }

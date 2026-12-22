@@ -13,10 +13,10 @@ using Newtonsoft.Json;
 namespace CafeOrderManager.Services
 {
     /// <summary>
-    /// ClientWebSocket으로 서버에 연결해 order.created를 받는다 (RT-001).
-    /// 끊기면 1, 2, 4, 8, 16, 30초 간격으로 다시 연결하고, 연결될 때마다 놓친 주문을 REST로 가져온다 (RT-002).
-    /// 중복은 받는 쪽(MainViewModel.AddOrderIfNew)이 걸러낸다(RT-003).
-    /// 깨진 JSON·필수 필드 누락은 메시지 단위로 건너뛰고 로그만 남긴다. 어떤 예외도 수신·재연결 루프를 멈추지 않는다(RT-004).
+    /// ClientWebSocket으로 서버에 연결해 order.created를 받는다.
+    /// 끊기면 1, 2, 4, 8, 16, 30초 간격으로 다시 연결하고, 연결될 때마다 놓친 주문을 REST로 가져온다.
+    /// 중복은 받는 쪽(MainViewModel.AddOrderIfNew)이 걸러낸다.
+    /// 깨진 JSON·필수 필드 누락은 메시지 단위로 건너뛰고 로그만 남긴다. 어떤 예외도 수신·재연결 루프를 멈추지 않는다.
     /// </summary>
     public sealed class OrderSocketService : IOrderSocketService
     {
@@ -95,7 +95,7 @@ namespace CafeOrderManager.Services
                     await socket.ConnectAsync(serverUri, cancellationToken).ConfigureAwait(false);
 
                     // 소켓을 먼저 연결한 뒤 동기화한다. 동기화하는 사이에 생긴 주문은 소켓에 쌓여 있다가
-                    // 아래 수신 루프에서 들어오므로 빠지지 않는다(대신 겹칠 수 있다 → RT-003).
+                    // 아래 수신 루프에서 들어오므로 빠지지 않는다(대신 겹칠 수 있어서 받는 쪽이 중복을 거른다).
                     await SyncMissedOrdersAsync(cancellationToken).ConfigureAwait(false);
 
                     connected = true;
@@ -124,7 +124,7 @@ namespace CafeOrderManager.Services
                 }
                 catch (Exception ex) when (!(ex is OperationCanceledException))
                 {
-                    // 마지막 안전망: 예상하지 못한 오류가 나도 재연결 루프는 멈추지 않는다(RT-004).
+                    // 마지막 안전망: 예상하지 못한 오류가 나도 재연결 루프는 멈추지 않는다.
                     // 앱 종료 취소만 위(RunAsync)로 올려 보낸다.
                     Debug.WriteLine($"[socket] 예상하지 못한 오류, 다시 연결합니다: {ex}");
                 }
@@ -190,7 +190,7 @@ namespace CafeOrderManager.Services
         }
 
         /// <summary>
-        /// 메시지 하나를 처리한다. 어떤 메시지가 와도 여기서 예외가 밖으로 나가지 않는다(RT-004).
+        /// 메시지 하나를 처리한다. 어떤 메시지가 와도 여기서 예외가 밖으로 나가지 않는다.
         /// 그래서 잘못된 메시지 하나 때문에 수신 루프나 재연결 루프가 멈추지 않는다.
         /// </summary>
         private void HandleMessage(string text)
@@ -201,7 +201,7 @@ namespace CafeOrderManager.Services
             }
             catch (Exception ex)
             {
-                // 마지막 안전망: 예상하지 못한 오류도 이 메시지 하나만 버리고 수신은 계속한다(csharp-wpf.md 예외 규칙).
+                // 마지막 안전망: 예상하지 못한 오류도 이 메시지 하나만 버리고 수신은 계속한다.
                 Debug.WriteLine($"[socket] 메시지 처리 중 예상하지 못한 오류, 건너뜀: {ex} / {text}");
             }
         }

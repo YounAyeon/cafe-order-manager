@@ -10,7 +10,7 @@ using Newtonsoft.Json;
 
 namespace CafeOrderManager.Services
 {
-    /// <summary>HttpClient로 목업 서버의 GET /orders를 부른다 (RT-002).</summary>
+    /// <summary>HttpClient로 목업 서버의 GET /orders를 부른다.</summary>
     public sealed class OrderApiClient : IOrderApiClient
     {
         // HttpClient는 요청마다 만들지 않고 하나를 계속 쓴다(매번 만들면 연결 자원이 쌓인다).
@@ -41,7 +41,7 @@ namespace CafeOrderManager.Services
 
                 var dtos = JsonConvert.DeserializeObject<List<OrderDto>>(json) ?? new List<OrderDto>();
 
-                // 잘못된 주문이 하나 섞여 있어도 나머지는 받는다(RT-004).
+                // 잘못된 주문이 하나 섞여 있어도 나머지는 받는다.
                 // 전체를 실패로 처리하면 서버가 같은 응답을 줄 때마다 동기화가 실패해 영영 연결되지 못한다.
                 var orders = new List<Order>();
                 foreach (var dto in dtos)

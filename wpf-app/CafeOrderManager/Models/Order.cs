@@ -8,7 +8,8 @@ namespace CafeOrderManager.Models
 {
     /// <summary>
     /// 주문 한 건. 다른 레이어를 참조하지 않는다.
-    /// 상태가 화면에서 바뀌므로 INotifyPropertyChanged(System.ComponentModel, .NET 기본 라이브러리)를 직접 구현한다.
+    /// 상태가 화면에서 바뀌므로 INotifyPropertyChanged를 직접 구현한다.
+    /// 이 인터페이스는 WPF가 아니라 .NET 기본 라이브러리(System.ComponentModel)에 있어서 Model이 화면에 의존하지 않는다.
     /// </summary>
     public class Order : INotifyPropertyChanged
     {
@@ -73,7 +74,6 @@ namespace CafeOrderManager.Models
 
         public List<OrderItem> Items { get; set; } = new List<OrderItem>();
 
-        /// <summary>합계 = 모든 메뉴 금액의 합.</summary>
         public int Total => Items.Sum(item => item.Amount);
 
         /// <summary>목록에 보일 대표 메뉴. 예: "아메리카노 외 1"</summary>

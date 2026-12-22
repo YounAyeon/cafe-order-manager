@@ -1,7 +1,7 @@
 namespace CafeOrderManager.Services
 {
     /// <summary>
-    /// ESC/POS 명령 바이트 (PRT-001). 영수증 프린터는 텍스트 사이에 끼운 이 명령으로 글꼴·정렬·자르기를 바꾼다.
+    /// ESC/POS 명령 바이트. 영수증 프린터는 텍스트 사이에 끼운 이 명령으로 글꼴·정렬·자르기를 바꾼다.
     /// ESC = 0x1B, GS = 0x1D. 명령 뒤의 n은 켜기(1)/끄기(0), 정렬 종류 등 값이다.
     /// </summary>
     public static class EscPos

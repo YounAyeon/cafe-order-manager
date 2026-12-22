@@ -1,5 +1,5 @@
-// 주문 목록 표시 규칙 (MIG-004). 화면과 분리한 순수 함수.
-// WPF(Order.Summary, StatusToTextConverter)와 MIG-002 렌더러와 같은 규칙이다.
+// 주문 목록 표시 규칙. 화면과 분리한 순수 함수.
+// WPF(Order.Summary, StatusToTextConverter)와 같은 규칙이다.
 // Order, OrderItem, OrderStatus는 ../electron/src/types.d.ts의 전역 선언(tsconfig include).
 
 /** 서버의 영문 상태 이름 → 화면 표시. 상태가 늘면 번역 누락이 컴파일 오류로 난다. */

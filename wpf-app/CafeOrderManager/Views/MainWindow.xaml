@@ -13,7 +13,7 @@
     <Window.Resources>
         <conv:OrderStatusToTextConverter x:Key="StatusToText" />
 
-        <!-- ② 필터: RadioButton(하나만 선택됨)을 토글 버튼 모양으로 -->
+        <!-- 상태 필터: RadioButton(하나만 선택됨)을 토글 버튼 모양으로 -->
         <Style x:Key="FilterButton" TargetType="RadioButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
             <Setter Property="GroupName" Value="StatusFilter" />
             <Setter Property="Command" Value="{Binding FilterCommand}" />
@@ -22,7 +22,7 @@
         </Style>
     </Window.Resources>
 
-    <!-- SCR-001: 위 ① 상단 바 / 왼쪽 ③ 주문 목록 / 오른쪽 ④ 주문 상세 -->
+    <!-- 화면 배치: 위 상단 바 / 왼쪽 주문 목록 / 오른쪽 주문 상세 -->
     <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -33,7 +33,7 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- ① 상단 바: 연결 상태 (RT-001, RT-002). 연결됨 초록 / 재연결 중 노랑 / 끊김 빨강 -->
+        <!-- 상단 바: 연결 상태. 연결됨 초록 / 재연결 중 노랑 / 끊김 빨강 -->
         <DockPanel Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,10">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Ellipse Width="10" Height="10" Margin="0,0,6,0">
@@ -70,7 +70,7 @@
             <TextBlock Text="Cafe Order Manager" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
         </DockPanel>
 
-        <!-- ② 상태 필터 + ③ 주문 목록 -->
+        <!-- 상태 필터 + 주문 목록 -->
         <Grid Grid.Row="1" Grid.Column="0" Margin="0,0,12,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -110,7 +110,7 @@
                 </ListBox.ItemTemplate>
             </ListBox>
 
-            <!-- 예외: 주문이 0건이면 안내 문구 -->
+            <!-- 주문이 0건이면 안내 문구 -->
             <TextBlock Grid.Row="1" Text="들어온 주문이 없습니다"
                        HorizontalAlignment="Center" VerticalAlignment="Center"
                        Foreground="Gray">
@@ -127,7 +127,7 @@
             </TextBlock>
         </Grid>
 
-        <!-- ④ 주문 상세: 이 영역의 DataContext는 SelectedOrder. 선택이 없으면(null) 내용을 숨긴다 -->
+        <!-- 주문 상세: 이 영역의 DataContext는 SelectedOrder. 선택이 없으면(null) 내용을 숨긴다 -->
         <Border Grid.Row="1" Grid.Column="1" BorderBrush="LightGray" BorderThickness="1" Padding="16">
           <Grid>
             <Grid.RowDefinitions>
@@ -178,14 +178,14 @@
                 </Grid>
             </StackPanel>
 
-            <!-- ⑤ 액션: 상세 영역 밖이라 DataContext는 MainViewModel. 불가능한 버튼은 CanExecute로 비활성 -->
+            <!-- 상태 변경 버튼: 상세 영역 밖이라 DataContext는 MainViewModel. 불가능한 버튼은 CanExecute로 비활성 -->
             <StackPanel Grid.Row="1" Margin="0,12,0,0">
                 <StackPanel Orientation="Horizontal">
                     <Button Content="접수" Command="{Binding AcceptCommand}" Padding="16,4" Margin="0,0,6,0" />
                     <Button Content="완료" Command="{Binding CompleteCommand}" Padding="16,4" Margin="0,0,6,0" />
                     <Button Content="취소" Command="{Binding CancelCommand}" Padding="16,4" />
                 </StackPanel>
-                <!-- PRT-001: 접수·완료 주문에서만 활성 (ReceiptCommand의 CanExecute) -->
+                <!-- 영수증: 접수·완료 주문에서만 활성 (ReceiptCommand의 CanExecute) -->
                 <Button Content="영수증 생성" Command="{Binding ReceiptCommand}" Padding="16,4" Margin="0,6,0,0"
                         HorizontalAlignment="Left" />
             </StackPanel>
