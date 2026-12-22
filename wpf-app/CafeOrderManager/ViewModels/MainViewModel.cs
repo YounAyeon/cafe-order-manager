@@ -14,23 +14,22 @@ using CafeOrderManager.Services;
 
 namespace CafeOrderManager.ViewModels
 {
-    /// <summary>SCR-001 메인 주문 화면의 상태. (ORD-001: 주문 목록, RT-001: 실시간 수신)</summary>
+    /// <summary>메인 주문 화면의 상태(주문 목록, 실시간 수신, 상태 변경, 영수증).</summary>
     public class MainViewModel : ViewModelBase
     {
         /// <summary>
-        /// 화면의 주문 목록. ObservableCollection은 항목이 추가·삭제될 때 화면에 알려 준다.
-        /// (List&lt;T&gt;는 알리지 않아서 RT-001로 주문이 들어와도 화면이 그대로다.)
+        /// 화면의 주문 목록. 항목이 추가·삭제되면 화면에 바로 반영된다.
         /// </summary>
         public ObservableCollection<Order> Orders { get; } = new ObservableCollection<Order>();
 
         /// <summary>
         /// 화면에 실제로 보이는 목록. 원본 Orders는 그대로 두고 "보이는 방식"(필터)만 바꾼다.
-        /// RT-001로 Orders에 주문이 추가돼도 필터가 자동으로 적용된다.
+        /// 실시간 수신으로 Orders에 주문이 추가돼도 필터가 자동으로 적용된다.
         /// </summary>
         public ICollectionView OrdersView { get; }
 
         private Order _selectedOrder;
-        /// <summary>목록에서 선택한 주문. 오른쪽 ④ 상세에 표시된다. 선택이 없으면 null.</summary>
+        /// <summary>목록에서 선택한 주문. 오른쪽 주문 상세에 표시된다. 선택이 없으면 null.</summary>
         public Order SelectedOrder
         {
             get => _selectedOrder;
@@ -38,7 +37,7 @@ namespace CafeOrderManager.ViewModels
         }
 
         private OrderStatus? _selectedFilter;
-        /// <summary>② 상태 필터. null이면 "전체".</summary>
+        /// <summary>상태 필터. null이면 "전체".</summary>
         public OrderStatus? SelectedFilter
         {
             get => _selectedFilter;
@@ -54,20 +53,20 @@ namespace CafeOrderManager.ViewModels
         /// <summary>필터 버튼 명령. CommandParameter로 OrderStatus 값(전체는 null)을 받는다.</summary>
         public ICommand FilterCommand { get; }
 
-        /// <summary>⑤ [접수]: 선택한 주문이 대기일 때만 실행 가능.</summary>
+        /// <summary>[접수] 버튼: 선택한 주문이 대기일 때만 실행 가능.</summary>
         public ICommand AcceptCommand { get; }
 
-        /// <summary>⑤ [완료]: 선택한 주문이 접수일 때만 실행 가능.</summary>
+        /// <summary>[완료] 버튼: 선택한 주문이 접수일 때만 실행 가능.</summary>
         public ICommand CompleteCommand { get; }
 
-        /// <summary>⑤ [취소]: 선택한 주문이 대기·접수일 때만 실행 가능. 확인을 받은 뒤 취소한다.</summary>
+        /// <summary>[취소] 버튼: 선택한 주문이 대기·접수일 때만 실행 가능. 확인을 받은 뒤 취소한다.</summary>
         public ICommand CancelCommand { get; }
 
-        /// <summary>⑤ [영수증 생성]: 선택한 주문이 접수·완료일 때만 실행 가능 (PRT-001).</summary>
+        /// <summary>[영수증 생성] 버튼: 선택한 주문이 접수·완료일 때만 실행 가능.</summary>
         public ICommand ReceiptCommand { get; }
 
         private ConnectionState _connectionState = ConnectionState.Disconnected;
-        /// <summary>① 상단 바의 서버 연결 상태 (RT-001).</summary>
+        /// <summary>상단 바의 서버 연결 상태.</summary>
         public ConnectionState ConnectionState
         {
             get => _connectionState;
@@ -91,7 +90,7 @@ namespace CafeOrderManager.ViewModels
 
             if (socket != null)
             {
-                // 실행할 때: 처음 목록은 첫 연결의 GET /orders가 채운다 (RT-002).
+                // 실행할 때: 처음 목록은 첫 연결의 GET /orders가 채운다.
                 socket.OrderReceived += OnOrderReceived;
                 socket.ConnectionStateChanged += OnConnectionStateChanged;
             }
@@ -123,7 +122,7 @@ namespace CafeOrderManager.ViewModels
                 _ => CanCreateReceipt());
         }
 
-        /// <summary>명세 "접수 이상": 접수·완료. 취소된 주문은 영수증을 만들지 않는다(사람 결정).</summary>
+        /// <summary>접수·완료된 주문만 영수증을 만든다. 취소된 주문은 만들지 않는다.</summary>
         private bool CanCreateReceipt()
         {
             return _receipt != null
@@ -131,7 +130,7 @@ namespace CafeOrderManager.ViewModels
                 && (SelectedOrder.Status == OrderStatus.Accepted || SelectedOrder.Status == OrderStatus.Completed);
         }
 
-        /// <summary>생성 로직은 ReceiptService에 있다. ViewModel은 호출하고 결과만 알린다(PRT-001 완료 기준).</summary>
+        /// <summary>영수증 생성은 ReceiptService가 맡고, ViewModel은 호출하고 결과만 알린다.</summary>
         private void CreateReceipt()
         {
             try
@@ -147,7 +146,7 @@ namespace CafeOrderManager.ViewModels
         }
 
         // 아래 두 핸들러는 소켓 수신 스레드(백그라운드)에서 불린다.
-        // 화면에 바인딩된 Orders와 ConnectionState는 UI 스레드에서만 바꿀 수 있으므로 Dispatcher를 거친다(규칙 3).
+        // 화면에 바인딩된 Orders와 ConnectionState는 UI 스레드에서만 바꿀 수 있으므로 Dispatcher를 거친다.
         // 그냥 바꾸면 "다른 스레드가 이 개체를 소유하고 있어..." NotSupportedException이 난다.
 
         private void OnOrderReceived(object sender, Order order)
@@ -156,8 +155,8 @@ namespace CafeOrderManager.ViewModels
         }
 
         /// <summary>
-        /// RT-003: 같은 주문번호가 이미 있으면 넣지 않는다.
-        /// WebSocket 수신과 RT-002 동기화가 모두 여기를 지나므로 두 경로의 중복이 함께 막힌다.
+        /// 같은 주문번호가 이미 있으면 넣지 않는다.
+        /// WebSocket 수신과 재연결 때의 REST 동기화가 모두 여기를 지나므로 두 경로의 중복이 함께 막힌다.
         /// UI 스레드(Dispatcher 안)에서만 불리므로 "확인 → 추가" 사이에 다른 스레드가 끼어들 수 없다.
         /// </summary>
         private void AddOrderIfNew(Order order)
@@ -235,9 +234,9 @@ namespace CafeOrderManager.ViewModels
         }
 
         /// <summary>
-        /// 화면설계서 SCR-001 그림의 가짜 주문 3건.
+        /// 가짜 주문 3건.
         /// 정렬이 실제로 동작하는지 보려고 일부러 섞인 순서로 만든다.
-        /// XAML 디자이너 미리보기 전용. 실행할 때는 서버의 GET /orders가 처음 목록을 채운다 (RT-002).
+        /// XAML 디자이너 미리보기 전용. 실행할 때는 서버의 GET /orders가 처음 목록을 채운다.
         /// </summary>
         private static IEnumerable<Order> CreateSampleOrders()
         {

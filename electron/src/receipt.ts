@@ -1,4 +1,4 @@
-// 영수증 ESC/POS 데이터 생성 (MIG-007). WPF Services/ReceiptService.cs(PRT-001·002)를 TypeScript로 옮겼다.
+// 영수증 ESC/POS 데이터 생성. WPF Services/ReceiptService.cs를 TypeScript로 옮겼다.
 // 같은 주문이면 WPF와 바이트 단위로 같은 파일이 나와야 한다. 레이아웃·형식을 바꿀 때는 두 파일을 함께 고친다.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,7 +9,7 @@ import { EscPos } from './escPos';
 const STORE_NAME = 'Cafe Order Manager';
 /** 한 줄 칸 수. 58mm 용지 영수증 프린터 기본 글꼴 기준(WPF LineWidth) */
 const LINE_WIDTH = 32;
-/** 국내 영수증 프린터가 한글을 해석하는 코드 페이지(PRT-002). Node 기본 TextEncoder는 UTF-8만 지원한다 */
+/** 국내 영수증 프린터가 한글을 해석하는 코드 페이지. Node 기본 TextEncoder는 UTF-8만 지원한다 */
 const ENCODING = 'cp949';
 
 /** 주문 → ESC/POS 바이트. WPF ReceiptService.Build와 같은 순서로 쌓는다. */

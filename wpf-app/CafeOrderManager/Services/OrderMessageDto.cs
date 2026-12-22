@@ -5,7 +5,7 @@ using CafeOrderManager.Models;
 
 namespace CafeOrderManager.Services
 {
-    // 서버가 보내는 JSON 모양을 그대로 옮긴 클래스들 (docs/convention/server.md).
+    // 서버가 보내는 JSON 모양을 그대로 옮긴 클래스들.
     // Newtonsoft.Json은 이름의 대소문자를 구분하지 않으므로 "id" → Id로 읽힌다.
     // 화면에서 쓰는 Order로의 변환은 OrderDto.ToOrder가 한다(WebSocket과 REST가 같이 쓴다). Model은 서버 형식을 모른다.
 
@@ -23,7 +23,7 @@ namespace CafeOrderManager.Services
 
         /// <summary>
         /// "2026-12-18T14:02:00.000+09:00". 시간대가 붙어 있어서 DateTimeOffset으로 받는다.
-        /// nullable(?)인 이유: 값이 없을 때 0001-01-01로 조용히 채워지지 않고 null로 남아 "누락"을 알 수 있다(RT-004).
+        /// nullable(?)인 이유: 값이 없을 때 0001-01-01로 조용히 채워지지 않고 null로 남아 "누락"을 알 수 있다.
         /// </summary>
         public DateTimeOffset? CreatedAt { get; set; }
 
@@ -33,7 +33,7 @@ namespace CafeOrderManager.Services
         public List<OrderItemDto> Items { get; set; }
 
         /// <summary>
-        /// 필수 필드 검사 (RT-004). 문제가 없으면 null, 있으면 무엇이 문제인지 문구.
+        /// 필수 필드 검사. 문제가 없으면 null, 있으면 무엇이 문제인지 문구.
         /// 기준은 목업 서버의 POST /orders 검증과 같다.
         /// </summary>
         public string Validate()

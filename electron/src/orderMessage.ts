@@ -1,5 +1,5 @@
-// WebSocket 메시지 → 주문 (MIG-005). 파싱과 검증만 하는 순수 함수.
-// WPF의 OrderSocketService.ProcessMessage + OrderDto.Validate(RT-004)와 같은 규칙이다.
+// WebSocket 메시지 → 주문. 파싱과 검증만 하는 순수 함수.
+// WPF의 OrderSocketService.ProcessMessage + OrderDto.Validate와 같은 규칙이다.
 // 서버가 보낸 값은 믿지 않는다: JSON.parse 결과는 unknown으로 받고, 모양을 하나씩 확인한 뒤에야 Order로 쓴다.
 
 export type ParseResult =

@@ -1,8 +1,8 @@
-// Electron 메인 프로세스 (MIG-001).
+// Electron 메인 프로세스.
 // Node 쪽에서 실행되며 창(BrowserWindow)을 만들고 index.html(렌더러)을 연다.
-// 주문 목록 조회(MIG-002)는 메인 프로세스가 하고 IPC로 렌더러에 넘긴다.
+// 주문 목록 조회는 메인 프로세스가 하고 IPC로 렌더러에 넘긴다.
 // 렌더러(file://)에서 서버(http://localhost:4000)로 fetch하면 출처가 달라 CORS에 막히기 때문이다.
-// TypeScript 전환(MIG-003): src/main.ts → dist/main.js. 타입은 src/types.d.ts.
+// src/main.ts를 컴파일하면 dist/main.js가 된다. 타입은 src/types.d.ts.
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, ipcMain } from 'electron';
@@ -12,7 +12,7 @@ import { saveReceipt } from './receipt';
 const API_BASE_URL = 'http://localhost:4000';
 const WS_URL = 'ws://localhost:4000/ws';
 const REQUEST_TIMEOUT_MS = 5000;
-// 영수증 저장 위치 (MIG-007): __dirname = electron/dist → electron/output. git에서 제외(.gitignore output/).
+// 영수증 저장 위치: __dirname = electron/dist → electron/output. git에서 제외(.gitignore output/).
 const RECEIPT_OUTPUT_DIR = path.join(__dirname, '..', 'output');
 
 // 렌더러의 window.orderApi.getOrders() → preload의 ipcRenderer.invoke('orders:get') → 여기.
@@ -22,7 +22,7 @@ async function getOrders(): Promise<Order[]> {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`GET /orders 실패: HTTP ${res.status}`);
-  // res.json()은 any를 돌려준다. 믿지 않고 unknown으로 받아 실시간 수신(MIG-005)과 같은 규칙으로 검증한다.
+  // res.json()은 any를 돌려준다. 믿지 않고 unknown으로 받아 실시간 수신과 같은 규칙으로 검증한다.
   // WPF OrderApiClient와 같은 동작: 응답 전체가 잘못되면 조회 실패, 잘못된 주문 하나는 그것만 건너뛴다.
   const data: unknown = await res.json();
   if (!Array.isArray(data)) throw new Error('GET /orders 응답이 배열이 아닙니다');
@@ -45,7 +45,7 @@ function createWindow(): void {
     height: 640,
     title: 'Cafe Order Manager',
     webPreferences: {
-      // 보안 기본값. 둘 다 Electron 기본값이지만 완료 기준이므로 명시한다.
+      // 보안 기본값. 둘 다 Electron 기본값이지만 보안 설정이 코드에서 보이도록 명시한다.
       // contextIsolation: 렌더러의 페이지 스크립트와 Electron 내부 코드를 분리한다.
       contextIsolation: true,
       // nodeIntegration: 렌더러에서 require, fs 같은 Node 기능을 쓰지 못하게 한다.
@@ -56,7 +56,7 @@ function createWindow(): void {
     },
   });
 
-  // 화면은 mobile/의 React Native(Expo web) 앱이다 (MIG-004).
+  // 화면은 mobile/의 React Native(Expo web) 앱이다.
   // - 개발(`npm run dev`): 실행 인자 --renderer-url=http://localhost:8081 (Expo 개발 서버)을 loadURL로 연다.
   //   환경 변수 대신 인자를 쓰는 이유: npm 스크립트에서 환경 변수 문법이 Windows(cmd)와 macOS가 달라서.
   // - 배포용(`npm start`): `npx expo export -p web` 결과(mobile/dist)를 loadFile로 연다.
@@ -93,7 +93,7 @@ app.whenReady().then(() => {
     }
   });
 
-  // 영수증 생성 (MIG-007). 화면은 window.orderApi.saveReceipt(order)로 호출만 하고, 바이트 생성·저장은 여기서 한다.
+  // 영수증 생성. 화면은 window.orderApi.saveReceipt(order)로 호출만 하고, 바이트 생성·저장은 여기서 한다.
   // 렌더러가 보낸 값도 믿지 않는다: 주문 모양을 다시 검증한다. id가 파일 이름에 들어가므로
   // 숫자만 허용하는 검증이 "../" 같은 경로 조작도 막는다.
   ipcMain.handle('receipt:save', (_event, order: unknown): string => {
@@ -118,10 +118,10 @@ app.whenReady().then(() => {
   });
 });
 
-// 실시간 주문 수신 (MIG-005). WPF의 OrderSocketService에 해당한다.
+// 실시간 주문 수신. WPF의 OrderSocketService에 해당한다.
 // 메인 프로세스가 서버에 연결하고, 검증을 통과한 주문만 IPC('orders:created')로 화면에 보낸다.
 // 메시지 하나가 잘못되어도 그 메시지만 건너뛰고 연결은 유지한다.
-// 재연결은 MIG-005 범위 밖이다(WPF RT-002와의 차이, MIG-006 문서에 기록). 끊기면 앱을 다시 실행한다.
+// 재연결은 아직 옮기지 않았다(WPF와 다른 점). 끊기면 앱을 다시 실행한다.
 function connectOrderSocket(): void {
   // Electron의 Node(24)에 들어 있는 기본 WebSocket을 쓴다(별도 패키지 없음).
   const socket = new WebSocket(WS_URL);

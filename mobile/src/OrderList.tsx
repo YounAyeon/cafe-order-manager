@@ -1,12 +1,12 @@
-// 주문 목록 화면 (SCR-001 ③, MIG-004). React Native 컴포넌트를 react-native-web이 DOM으로 그린다.
+// 주문 목록 화면. React Native 컴포넌트를 react-native-web이 DOM으로 그린다.
 // 데이터는 useOrders 훅이 Electron preload의 window.orderApi(IPC)로 받는다. 서버에 직접 요청하지 않는다(CORS).
-// 새 주문(MIG-005)은 훅이 목록 맨 위에 넣고, 화면은 바뀐 목록을 다시 그린다(새로고침 없음).
+// 새 주문은 훅이 목록 맨 위에 넣고, 화면은 바뀐 목록을 다시 그린다(새로고침 없음).
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { statusText, summarize } from './orderFormat';
 import { useOrders } from './useOrders';
 
-/** 영수증 버튼을 보여 줄 상태. WPF ReceiptCommand(접수·완료에서만 활성)와 같은 규칙 (MIG-007) */
+/** 영수증 버튼을 보여 줄 상태. WPF ReceiptCommand(접수·완료에서만 활성)와 같은 규칙 */
 function canPrintReceipt(order: Order): boolean {
   return order.status === 'Accepted' || order.status === 'Completed';
 }

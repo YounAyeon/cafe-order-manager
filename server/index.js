@@ -4,7 +4,6 @@
 // - REST: GET /orders, GET /orders?since=, POST /orders
 // - WebSocket: /ws 로 연결한 클라이언트 전체에 order.created 전송
 // - 데이터는 메모리 배열에만 둔다 (서버를 끄면 사라짐)
-// 규칙과 메시지 형식: docs/convention/server.md
 
 const http = require('http');
 const express = require('express');
@@ -16,10 +15,10 @@ const CHAOS = args.includes('--chaos');
 const AUTO = CHAOS || args.includes('--auto');
 const AUTO_INTERVAL_MS = Number(process.env.AUTO_INTERVAL_MS) || 10000;
 
-// chaos 모드 확률 (RT-003 중복, RT-004 깨진 JSON 재현용)
+// chaos 모드 확률 (중복 수신, 깨진 JSON 처리 시험용)
 const CHAOS_DUPLICATE_RATE = 0.3;
 const CHAOS_BROKEN_RATE = 0.2;
-const CHAOS_INVALID_RATE = 0.2; // JSON은 맞지만 필수 필드가 빠졌거나 잘못된 메시지 (RT-004)
+const CHAOS_INVALID_RATE = 0.2; // JSON은 맞지만 필수 필드가 빠졌거나 잘못된 메시지
 
 // 필드 누락 메시지에 쓰는 번호. 진짜 주문(1025~)과 겹치지 않게 9001부터 쓴다.
 // 클라이언트가 걸러내지 못하면 목록에 #9001 같은 번호가 보이므로 바로 알 수 있다.
@@ -52,7 +51,7 @@ const MENU = [
 ];
 
 // ---------- 시각 ----------
-// server.md 형식에 맞춰 한국 시간(+09:00) ISO 문자열로 저장한다.
+// 클라이언트와 약속한 형식대로 한국 시간(+09:00) ISO 문자열로 저장한다.
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 function toKstIso(date) {
@@ -109,7 +108,7 @@ function createOrder(items) {
 // ---------- WebSocket ----------
 const app = express();
 const server = http.createServer(app);
-// POST /ws/disconnect 로 정한 시각까지는 새 WebSocket 연결을 거부한다 (RT-002 재연결 시험용).
+// POST /ws/disconnect 로 정한 시각까지는 새 WebSocket 연결을 거부한다 (재연결 시험용).
 let rejectWsUntil = 0;
 
 const wss = new WebSocketServer({
@@ -135,16 +134,16 @@ function broadcastOrderCreated(order) {
   sendToAll(message);
 
   if (CHAOS && Math.random() < CHAOS_DUPLICATE_RATE) {
-    sendToAll(message); // 같은 주문을 한 번 더 (RT-003)
+    sendToAll(message); // 같은 주문을 한 번 더
     console.log(`[chaos] 주문 #${order.id} 중복 전송`);
   }
   if (CHAOS && Math.random() < CHAOS_BROKEN_RATE) {
-    sendToAll(message.slice(0, Math.floor(message.length / 2))); // 중간에서 잘린 JSON (RT-004)
+    sendToAll(message.slice(0, Math.floor(message.length / 2))); // 중간에서 잘린 JSON
     console.log('[chaos] 깨진 JSON 전송');
   }
   if (CHAOS && Math.random() < CHAOS_INVALID_RATE) {
     const invalid = makeInvalidMessage(order);
-    sendToAll(invalid.text); // 필수 필드 누락·잘못된 값 (RT-004)
+    sendToAll(invalid.text); // 필수 필드 누락·잘못된 값
     console.log(`[chaos] 필드 누락 메시지 전송 (${invalid.reason}, id ${invalid.id ?? '없음'})`);
   }
   console.log(`[order] #${order.id} 생성, ${wss.clients.size}개 클라이언트에 전송`);
@@ -154,7 +153,7 @@ function broadcastOrderCreated(order) {
 app.use(express.json());
 
 // GET /orders            : 전체 주문, 최신순
-// GET /orders?since=ISO  : 그 시각 이후(초과) 주문만, 최신순 (RT-002 동기화용)
+// GET /orders?since=ISO  : 그 시각 이후(초과) 주문만, 최신순 (재연결 후 누락 주문 동기화용)
 app.get('/orders', (req, res) => {
   let result = orders;
 
@@ -182,7 +181,7 @@ app.post('/orders', (req, res) => {
 });
 
 // POST /ws/disconnect?seconds=10 : 연결된 클라이언트를 모두 끊고, 그 시간 동안 새 연결을 거부한다.
-// REST와 자동 생성은 계속 동작하므로 "끊긴 동안 생긴 주문"을 만들 수 있다 (RT-002 시험용).
+// REST와 자동 생성은 계속 동작하므로 "끊긴 동안 생긴 주문"을 만들 수 있다 (재연결 시험용).
 app.post('/ws/disconnect', (req, res) => {
   const seconds = req.query.seconds === undefined ? 10 : Number(req.query.seconds);
   if (!Number.isFinite(seconds) || seconds < 0 || seconds > 300) {

@@ -6,7 +6,7 @@ using CafeOrderManager.Models;
 namespace CafeOrderManager.Services
 {
     /// <summary>
-    /// 서버 WebSocket에서 주문을 받는 서비스 (RT-001).
+    /// 서버 WebSocket에서 주문을 받는 서비스.
     /// 이벤트는 백그라운드 스레드에서 발생할 수 있다. 받는 쪽은 화면을 바꾸기 전에 Dispatcher를 거쳐야 한다.
     /// </summary>
     public interface IOrderSocketService
